@@ -204,11 +204,11 @@ def tube(name, P, R, mat, ao, bone, flat=1., n=14, closed=False):
     o = new_mesh(name, V, F, mat); o.data.update(); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return rigid(o, ao, bone)
 def specs(name, ao, black, grey):
     """glasses: rounded frames, bent slightly round the face"""
-    fy = lambda x: -.1745 + 2.6 * x * x
+    fy = lambda x: -.1840 + 2.6 * x * x
     for q in (1, -1):
         P = []
         for a in np.linspace(0, 2 * math.pi, 56, endpoint=False):
-            c, s = math.cos(a), math.sin(a); e = 2 / 3.0; x = q * (EX + .004) + .0525 * math.copysign(abs(c) ** e, c); z = EZ - .002 + .0420 * math.copysign(abs(s) ** e, s); x += .004 * q * (s if s > 0 else 0) * abs(c); P.append((x, fy(x), z))
+            c, s = math.cos(a), math.sin(a); e = 2 / 3.0; x = q * (EX + .004) + .0525 * math.copysign(abs(c) ** e, c); z = EZ - .002 + .0420 * math.copysign(abs(s) ** e, s); x += .004 * q * (s if s > 0 else 0) * abs(c); x += q * .013 * max(0, -s) * max(0, -c * q); P.append((x, fy(x), z))
         tube(f'{name}Rim{q}', P, [.0046] * 56, black, ao, 'head', closed=True); x0 = q * (EX + .056); tube(f'{name}Hinge{q}', [(x0, fy(x0), EZ + .018), (q * .128, -.105, EZ + .020), (q * .143, -.085, EZ + .020)], [.0050, .0050, .0044], black, ao, 'head')
         tube(f'{name}Temple{q}', [(q * .143, -.085, EZ + .020), (q * .156, -.045, EZ + .018), (q * .163, .000, EZ + .016), (q * .166, .030, EZ + .010)], [.0040] * 4, grey, ao, 'head')
     tube(name + 'Bridge', [(x, fy(x) - .003 * (1 - (x / .010) ** 2), EZ + .010 + .004 * (1 - (x / .010) ** 2)) for x in np.linspace(-.010, .010, 7)], [.0042] * 7, black, ao, 'head')
