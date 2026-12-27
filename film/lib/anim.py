@@ -37,7 +37,7 @@ class Actor:
         s.order = [x.name for x in b]; s.order.sort(key=lambda n: s.depth(n))
         H = s.H; s.hip0 = (H['thigh_l'] + H['thigh_r']) / 2; s.legL = ((H['calf_l'] - H['thigh_l']).length, (H['foot_l'] - H['calf_l']).length)
         s.armL = ((H['lowerarm_l'] - H['upperarm_l']).length, (H['hand_l'] - H['lowerarm_l']).length); s.ank = H['foot_l'].z; s.hw = abs(H['foot_l'].x)
-        s.eye_h = {'human': 1.6376, 'robot': 1.51}[kind]; s.eye_f = {'human': .13, 'robot': .12}[kind]
+        s.toon = 'lidu_l' in H; s.eye_h = 1.640 if s.toon else {'human': 1.6376, 'robot': 1.51}[kind]; s.eye_f = {'human': .13, 'robot': .12}[kind]
         s.hf = {}
         for q in 'lr':
             d = (H[f'middle_01_{q}'] - H[f'hand_{q}']).normalized(); lat = H[f'index_01_{q}'] - (H.get(f'pinky_01_{q}') or H[f'ring_01_{q}']); n = d.cross(lat) * (1 if q == 'l' else -1)
@@ -223,6 +223,13 @@ class Actor:
             if hum:
                 sy, sz = sac[i]
                 for q in 'lr': G['eye_' + q] = HG @ rot('Z', ey + sy) @ rot('X', -(ez_ + sz))
+                if s.toon:
+                    f_ = lambda k: s.f[k](t) if k in s.f else 0.
+                    for q, sg in (('l', 1), ('r', -1)):
+                        U = q.upper(); hp_ = np.clip(f_('happy'), 0, 1); c_ = np.clip(max(bl[i], f_('blink' + U), hp_), 0, 1); sq = f_('squint') + f_('squint' + U); sm_ = np.clip(f_('smile'), 0, 1); w_ = f_('eyewide'); sd_, an_ = f_('sad'), f_('angry')
+                        o_u = -31 + 12 * sq + 3 * sm_ - 13 * w_ + 6 * sd_ + 8 * an_ - np.clip(ez_ + sz, -18, 14) * .75; o_l = 43 - 13 * sq - 11 * sm_ + 4 * w_ - np.clip(ez_, -12, 12) * .3; m_ = 14 - 16 * hp_
+                        ro = sg * (13 * sd_ - 14 * an_) * (1 - c_)
+                        G['lidu_' + q] = HG @ rot('Y', ro) @ rot('X', o_u + (m_ - o_u) * c_); G['lidl_' + q] = HG @ rot('X', o_l + (m_ - o_l) * c_)
             else: eyekeys['lookx'][i] = np.clip((ey + sac[i][0]) / 20, -1, 1); eyekeys['lookz'][i] = np.clip((ez_ + sac[i][1]) / 16, -1, 1)
             # to local quaternions
             for n in s.order:
@@ -244,7 +251,11 @@ class Actor:
         rooty = np.unwrap(rooty); fc.add('rotation_euler', 2, fr, rooty)
         # face
         X = {k: np.array([tr(t) for t in ts]) for k, tr in s.f.items()}; z = np.zeros(N); g = lambda k: X.get(k, z).copy()
-        if hum:
+        if s.toon:
+            sm = g('smile') * (1 - .35 * np.clip(talk * 2, 0, 1)); K = dict(smile=sm, open=np.clip(env * 1.05 + g('open'), 0, 1.25), wide=np.clip(g('wide') + np.maximum(0, wide) * .9, 0, 1.2), pucker=np.clip(g('pucker') + np.maximum(0, -wide) * .9 * (env > .05), 0, 1.2), sad=g('sad') * .8 + g('mouthsad'), press=g('press'), lop=g('lop'))
+            acc = talk * .5 * np.array([max(0, wob(t, s.seed + 21, .6)) for t in ts])
+            for q in 'LR': K['browUp' + q] = g('browUp') + g('browUp' + q) + acc + g('eyewide') * .5; K['browIn' + q] = g('browIn') + g('sad') * .9; K['browDn' + q] = g('browDn') + g('angry') + g('browDn' + q)
+        elif hum:
             K = {k: g(k) for k in X}; op = g('open') + env * .33; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .5; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .75 * (env > .05); K['upper'] = g('upper') + env * .20; K['part'] = g('part') + env * .22
             K['press'] = g('press')
             sm = g('smile') * (1 - .45 * np.clip(talk * 2.2, 0, 1)); K['smile'] = sm      # nobody speaks through a full grin
