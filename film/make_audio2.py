@@ -181,7 +181,7 @@ def dialogue2():
     for id in TL:
         n = int(id[:2]); w_ = 'home' if n <= 10 or 22 <= n <= 24 or n >= 32 else 'out' if 27 <= n <= 31 else 'lab'
         for k, t in TL[id]['lines']:
-            x, sr = sf.read(f'{SCR}/vo2/final/{k}.wav'); x = resample_poly(x, 2, 1) if sr == 24000 else resample_poly(x, SR, sr); x = flt(x, 80, 'hp'); x = x + .22 * flt(x, [2500, 6000], 'bp'); t = at(id, t); who = L[k][0]; q = {'m12': .85, 'h13': .92, 'h15': .92, 'h23': .92, 'h29': .92, 'm27': .92}.get(k, 1); add('vo', (x * q).astype(np.float32), t, 1, {'H': .10, 'M': -.06}.get(who, 0), .02 if who == 'N' else rooms[w_]); i = int(t * SR); act[max(0, i - 2400): i + len(x) + 4800] = 1; subs.append((round(t, 3), round(t + len(x) / SR, 3), k, who, L[k][1]))
+            x, sr = sf.read(f'{SCR}/vo2/final/{k}.wav'); x = resample_poly(x, 2, 1) if sr == 24000 else resample_poly(x, SR, sr); x = flt(x, 80, 'hp'); x = x + .22 * flt(x, [2500, 6000], 'bp'); t = at(id, t); who = L[k][0]; q = {'h16': 1.3, 'h11': 1.3, 'm9': 1.25, 'h28': 1.1, 'm12': 1.0, 'h13': .92, 'h15': .92, 'h23': .92, 'h29': .92, 'm27': .92}.get(k, 1); add('vo', (x * q).astype(np.float32), t, 1, {'H': .10, 'M': -.06}.get(who, 0), .02 if who == 'N' else rooms[w_]); i = int(t * SR); act[max(0, i - 2400): i + len(x) + 4800] = 1; subs.append((round(t, 3), round(t + len(x) / SR, 3), k, who, L[k][1]))
     subs.sort(); json.dump(subs, open(SCR + '/subs2.json', 'w'), indent=1); return act
 if __name__ == '__main__':
     score2(); print('score', flush=True); voicefx(); print('sfx', flush=True); act = dialogue2(); duck = 1 - .70 * smooth(act, .16, .7)[:, None]; dfx = 1 - .60 * smooth(act, .08, .3)[:, None]
