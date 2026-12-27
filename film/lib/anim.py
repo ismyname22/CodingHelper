@@ -66,8 +66,8 @@ class Actor:
         for a, v in k.items(): s.f[a] = Track(v)
         return s
     def say(s, wav, t0, gain=1.0): s.speech.append((wav, t0, gain)); return s
-    def walk(s, pts, t0, t1, step=.62):
-        """walk along a polyline; planted feet, no sliding"""
+    def walk(s, pts, t0, t1, step=.62, soft=0.):
+        """walk along a polyline; planted feet, no sliding. soft: share of the time spent slowing down at the end"""
         P = [np.array(p[:2], float) for p in pts]; seg = [np.linalg.norm(b - a) for a, b in zip(P, P[1:])]; L = sum(seg)
         def at(d):
             d = max(0, min(L, d)); i = 0
@@ -75,7 +75,7 @@ class Actor:
             return P[i] + (P[i + 1] - P[i]) * d / seg[i]
         def dirn(d): v = at(d + .22) - at(d - .22); return v / (np.linalg.norm(v) + 1e-9)
         n = max(2, round(L / step)); T = (t1 - t0) / n
-        s.steps = dict(at=at, dirn=dirn, L=L, n=n, T=T, t0=t0, t1=t1); return s
+        s.steps = dict(at=at, dirn=dirn, L=L, n=n, T=T, t0=t0, t1=t1, soft=soft); return s
     # ---------------------------------------------------------------- evaluate
     def bake(s):
         N = int(round(s.dur * FPS)) + 1; ts = np.arange(N) / FPS; T = s.T; H = s.H; hum = s.kind == 'human'
@@ -114,8 +114,10 @@ class Actor:
             feet = None
             if st:
                 u = (t - st['t0']) / (st['t1'] - st['t0']); 
-                prog = max(0, min(1, u)); d = prog * st['L']; q = st['at'](d); p = V((q[0], q[1], p.z)); dv = st['dirn'](d); yw = math.degrees(math.atan2(dv[0], -dv[1])); 
-                if 0 <= u <= 1: walkw = min(1, u * st['n'] / .8, (1 - u) * st['n'] / .8)
+                prog = max(0, min(1, u)); so = st['soft']
+                if so: v_ = 2 / (2 - so); prog = v_ * prog if prog < 1 - so else 1 - v_ * (1 - prog) ** 2 / (2 * so)
+                d = prog * st['L']; q = st['at'](d); p = V((q[0], q[1], p.z)); dv = st['dirn'](d); yw = math.degrees(math.atan2(dv[0], -dv[1])); 
+                if 0 <= u <= 1: walkw = min(1, u * st['n'] / .8, (1 - prog) * st['n'] / .8)
                 yaw = yw + yaw; ph = prog * st['n']; sw = math.sin(math.pi * ph)
                 bob = -.018 * walkw * math.cos(2 * math.pi * ph) - .012 * walkw; sway = .018 * walkw * math.sin(math.pi * (ph))
                 feet = s.feet_at(st, prog, yaw)
