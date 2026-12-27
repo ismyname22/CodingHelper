@@ -20,14 +20,16 @@ if __name__ == '__main__':
         for i in ORDER: m = json.load(open(f'{SCR}/meta/{i}.json')); assert abs(m['dur'] - F[i]['dur']) < 1e-6, i; T[i] = dict(start=t, len={k: D(k) for k, _ in m['lines']}, **m); t = round((t + m['dur']) * 24) / 24
         json.dump(T, open(SCR + '/timeline.json', 'w'), indent=1); used = [k for v in T.values() for k, _ in v['lines']]; print('timeline', len(T), 'shots', t, 's; lines', len(used), 'missing', set(lines.L) - set(used), 'double', len(used) - len(set(used))); sys.exit()
     id, mode = a[1], a[2]; t0 = time.time(); st, d = make2(id); w, h = (1280, 720) if not id.endswith('p') else (468, 1000)
-    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, int(os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); print('built', id, d['dur'], round(time.time() - t0, 1), flush=True)
+    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, int(os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
+    if 'THREADS' in os.environ: st.sc.render.threads_mode = 'FIXED'; st.sc.render.threads = int(os.environ['THREADS'])
+    print('built', id, d['dur'], round(time.time() - t0, 1), flush=True)
     if mode == 'still':
         os.makedirs(SCR + '/st2', exist_ok=True); last = int(d['dur'] * FPS)
         for f in a[3].split(','): f = max(1, min(last, int(float(f[:-1]) * last / 100) if f.endswith('%') else int(f))); t1 = time.time(); st.still(f, f'{SCR}/st2/{id}_{f:03d}.png'); print('still', f, round(time.time() - t1, 1), flush=True)
     else:
         out = f'{SCR}/fr2/{id}'; os.makedirs(out, exist_ok=True); last = int(round(d['dur'] * FPS)); fr = list(range(1, last + 1, d['step'])); fr += [last] if fr[-1] != last else []; cam = []
         for f in range(1, last + 1): st.sc.frame_set(f); cam.append(np.r_[np.array(st.camera.matrix_world).ravel(), st.camera.data.lens])
-        np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9)))
+        np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); import pack; st.pack = pack.pack; ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9)))
         if ok and d['step'] > 1:        # quick motion: render the in-between frames for real
             import subprocess; r_ = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/post2.py', id, 'fast'], capture_output=True, text=True); assert 'FAST' in r_.stdout, r_.stderr[-600:]; ex = [int(q) for l in r_.stdout.splitlines() if l.startswith('FAST') for q in l.split()[1:]]; print('fast motion', len(ex), 'of', last - len(fr), flush=True); ok = st.seq(out, ex)
         if ok: open(out + '/done', 'w').close()

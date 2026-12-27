@@ -105,5 +105,5 @@ class Stage:
             p = f'{outdir}/{f:04d}.exr'
             if os.path.exists(p): continue
             if budget and time.time() - t0 > budget: return False
-            s.sc.frame_set(f); r.filepath = p + '.tmp.exr'; t = time.time(); bpy.ops.render.render(write_still=True); os.rename(p + '.tmp.exr', p); print(f'F {f} {time.time()-t:.1f}', flush=True)
+            s.sc.frame_set(f); r.filepath = p + '.tmp.exr'; t = time.time(); bpy.ops.render.render(write_still=True); os.rename(p + '.tmp.exr', p); s.pack(p) if getattr(s, 'pack', None) else None; print(f'F {f} {time.time()-t:.1f}', flush=True)
         return True
