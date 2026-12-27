@@ -5,7 +5,7 @@ os.environ.setdefault('OMP_NUM_THREADS', '1')
 import numpy as np, cv2, OpenEXR, PyOpenColorIO as ocio
 from PIL import Image, ImageDraw, ImageFont
 import swarm; cv2.setNumThreads(1)
-SCR = os.environ.get('FILM_SCR', '/tmp/claude-0/s/888709046656/scratchpad'); ASSETS = os.environ.get('FILM_ASSETS', SCR + '/assets'); FR = SCR + '/fr'; OUT = SCR + '/seg'; W, H = 1920, 1080; F32 = np.float32
+SCR = os.environ.get('FILM_SCR', '/tmp/claude-0/s/888709046656/scratchpad'); ASSETS = os.environ.get('FILM_ASSETS', SCR + '/assets'); FR = SCR + '/fr'; OUT = SCR + '/seg'; W, H = (1280, 720) if os.environ.get('PROTO') == '1' else (1920, 1080); F32 = np.float32
 SRC = open(os.path.dirname(os.path.abspath(__file__)) + '/shots.py').read()
 SHOTS = [(m[1], float(m[2]), int(m[3])) for m in re.finditer(r"@shot\('(\w+)', ([\d.]+), (\d)", SRC) if m[1] != '29p']; DUR = {a: b for a, b, c in SHOTS}; STEP = {a: c for a, b, c in SHOTS}
 START = {}; _t = 0
@@ -124,11 +124,11 @@ def tone():
 @functools.lru_cache(8)
 def font(name, size): return ImageFont.truetype(f'{ASSETS}/fonts/{name}.ttf', size)
 def text_layer(txt, fnt, size, y, track=0, x=None):
-    f = font(fnt, size); im = Image.new('L', (W, H)); d = ImageDraw.Draw(im); ws = [f.getlength(c) + track for c in txt]; X = (W - sum(ws) + track) / 2 if x is None else x
+    f = font(fnt, size); im = Image.new('L', (1920, 1080)); d = ImageDraw.Draw(im); ws = [f.getlength(c) + track for c in txt]; X = (1920 - sum(ws) + track) / 2 if x is None else x
     for c, q in zip(txt, ws): d.text((X, y), c, 255, f, anchor='ls'); X += q
     return np.asarray(im, F32) / 255
 @functools.lru_cache(16)
-def layer(*a): return text_layer(*a)
+def layer(*a): T = text_layer(*a); return T if T.shape[:2] == (H, W) else cv2.resize(T, (W, H), interpolation=cv2.INTER_AREA)
 fio = lambda t, a, b, c, d: float(ss(a, b, t) * (1 - ss(c, d, t)))
 TITLES = {'03a': [(('TEN YEARS LATER', 'light', 30, 960, 13), (1.1, 1.9, 3.7, 4.3))], '03b': [(('AN ORDINARY TUESDAY', 'title', 82, 300, 26), (.7, 1.8, 4.3, 5.1))], '30b': [(('See you in ten years.', 'serif', 58, 995, 2), (3.95, 4.4, 5.72, 5.98))]}
 def gain(id, t):
