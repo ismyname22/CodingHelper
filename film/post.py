@@ -128,7 +128,7 @@ def text_layer(txt, fnt, size, y, track=0, x=None):
 @functools.lru_cache(16)
 def layer(*a): return text_layer(*a)
 fio = lambda t, a, b, c, d: float(ss(a, b, t) * (1 - ss(c, d, t)))
-TITLES = {'03a': [(('TEN YEARS LATER', 'light', 30, 960, 13), (1.1, 1.9, 3.7, 4.3))], '03b': [(('AN ORDINARY TUESDAY', 'title', 82, 300, 26), (.7, 1.8, 4.3, 5.1))], '30b': [(('See you in ten years.', 'serif', 58, 905, 2), (2.9, 3.7, 5.55, 5.95))]}
+TITLES = {'03a': [(('TEN YEARS LATER', 'light', 30, 960, 13), (1.1, 1.9, 3.7, 4.3))], '03b': [(('AN ORDINARY TUESDAY', 'title', 82, 300, 26), (.7, 1.8, 4.3, 5.1))], '30b': [(('See you in ten years.', 'serif', 58, 905, 2), (4.15, 4.75, 5.65, 5.97))]}
 def gain(id, t):
     """(multiplier, white)"""
     d = DUR[id]; g, w = 1.0, 0.0
@@ -139,7 +139,7 @@ def gain(id, t):
     if id in ('16a', '19a', '29', '23a'): g = float(ss(0, .6, t))
     if id == '29': w = float(np.exp(-((t - 9.38) / .05) ** 2)) * .9 if t < 9.38 else max(.9 * math.exp(-(t - 9.38) / .16), float(ss(9.6, 9.98, t)))
     if id == '30a': w = float(1 - ss(0, .7, t)) ** 1.5
-    if id == '30b': g = 1 - float(ss(4.3, 5.3, t))
+    if id == '30b': g = 1 - float(ss(3.85, 4.75, t))
     return g, w
 def finish(id, f):
     C, v, z = frame(id, f); expo = cam(id)[1]; C = mblur(C, np.clip(v, -90, 90).astype(F32), z.astype(F32)); t = (f - 1) / 24
