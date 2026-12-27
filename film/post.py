@@ -36,10 +36,11 @@ def vnext(v): return v[..., 2:] * SGN       # where it will be one frame later, 
 @functools.lru_cache(6)
 def clean(id, f):
     fs = frames(id); i = fs.index(f); C, v, z = load(id, f); lg = np.log1p(C * 4); acc = lg * 1.0; ws = np.ones(z.shape, F32); mu = cv2.blur(lg, (5, 5)); sd = np.sqrt(np.maximum(cv2.blur(lg * lg, (5, 5)) - mu * mu, 0)) * 1.1 + .012
+    z5 = np.minimum(z, 1e5); k3 = np.ones((3, 3), np.uint8); edge = lambda q: (cv2.dilate(q, k3) - cv2.erode(q, k3)) > .04 * q + .015; inner = 1 - cv2.GaussianBlur(cv2.dilate(edge(z5).astype(F32), k3), (0, 0), .8)       # silhouettes: keep the renderer's own anti-aliasing
     for j, vv in ((i - 1, vprev(v)), (i + 1, vnext(v))):
         if not 0 <= j < len(fs) or abs(fs[j] - f) > 3: continue
         k = abs(fs[j] - f); D, _, zd = load(id, fs[j]); q = warp(np.log1p(D * 4), vv[..., 0] * k, vv[..., 1] * k, cv2.INTER_CUBIC); zq = warp(np.minimum(zd, 1e5), vv[..., 0] * k, vv[..., 1] * k, cv2.INTER_NEAREST); zz = np.minimum(z, 1e5)
-        q = np.clip(q, mu - sd, mu + sd); w = (np.abs(zq - zz) < .04 * zz + .02).astype(F32) * .8; acc += q * w[..., None]; ws += w
+        q = np.clip(q, mu - sd, mu + sd); w = (np.abs(zq - zz) < .04 * zz + .02).astype(F32) * .8 * inner; acc += q * w[..., None]; ws += w
     return np.maximum(np.expm1(acc / ws[..., None]) / 4, 0)
 # ---------------------------------------------------------------- in-between frames
 def splat(flow, z, k):
@@ -74,8 +75,9 @@ def mblur(C, v, z, shutter=.5, n=9):
     for dy in range(-4, 5, 2):
         for dx in range(-4, 5, 2): q = np.roll(ms, (dy, dx), (0, 1)); m = q > best; best[m] = q[m]; bv[m] = np.roll(sm, (dy, dx), (0, 1))[m]
     vd = cv2.GaussianBlur(cv2.resize(bv, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 3); md = np.hypot(vd[..., 0], vd[..., 1]) + 1e-3; acc = C * 1e-1; ws = np.full(z.shape, 1e-1, F32)
+    k3 = np.ones((3, 3), np.uint8); sp = cv2.GaussianBlur(cv2.dilate(sp, k3), (0, 0), .8)
     for k in np.linspace(-.5, .5, n):
-        kk = k + jit; o = vd * shutter * kk[..., None]; D = warp(C, o[..., 0], o[..., 1]); zs = warp(z, o[..., 0], o[..., 1], cv2.INTER_NEAREST); vs = warp(sp, o[..., 0], o[..., 1]); reach = np.abs(kk) * shutter * md; front = (zs < z * 1.03 + .02); w_ = np.where(front, np.clip(vs * shutter * .5 - reach + 1, 0, 1), np.clip(sp * shutter * .5 - reach + 1, 0, 1)); acc += D * w_[..., None] + C * (1 - w_[..., None]); ws += 1      # what cannot reach this pixel is replaced by the pixel itself
+        kk = k + jit; o = vd * shutter * kk[..., None]; D = warp(C, o[..., 0], o[..., 1]); zs = warp(z, o[..., 0], o[..., 1], cv2.INTER_NEAREST); vs = warp(sp, o[..., 0], o[..., 1]); reach = np.abs(kk) * shutter * md; front = np.clip((z * 1.05 + .03 - zs) / (z * .03 + .02), 0, 1); w_ = front * np.clip(vs * shutter * .5 - reach + 1, 0, 1) + (1 - front) * np.clip(sp * shutter * .5 - reach + 1, 0, 1); acc += D * w_[..., None] + C * (1 - w_[..., None]); ws += 1      # what cannot reach this pixel is replaced by the pixel itself
     return acc / ws[..., None]
 # ---------------------------------------------------------------- haze + swarm
 def camera(id, f, h, w): c, _ = cam(id); r = c[f - 1]; M = r[:16].reshape(4, 4); return M, r[16] / 36 * w

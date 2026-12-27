@@ -238,7 +238,7 @@ def sfx():
         t = 150 + i * .14 + rng.random() * .1; add('fx', clack(.05, 2600), t, 1, rng.choice([-.35, .35]), .2)
     for i in range(20): add('fx', clack(.05, 2600), 166 + rng.random() * 3.2, 1, .3, .2)
     t = tt(1.1); fx(np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(700, 60, len(t))) / SR)) * env(1.1, .01, .5) * .05, '16b', 1.55); fx(noise(.9, 100, 1800) * np.exp(-tt(.9) * 5) * .16, '16b', 1.6)
-    fx(servo(1.0, 260, 340, .08), '17b', 2.6, 1, .2); [fx(step(.7, True), '18', .25 + i * .5, 1, .2) for i in range(10)]; [fx(servo(.22, 300 + 80 * (i % 2), 480, .05), '18', .1 + i * .25, 1, .2) for i in range(20)]
+    fx(servo(1.0, 260, 340, .08), '17b', 2.6, 1, .2); [fx(step(.7, True), '18', .25 + i * .5, 1, .2) for i in range(10)]; [fx(servo(.22, 300 + 80 * (i % 2), 480, .05), '18', .1 + i * .25, 1, .2) for i in range(20)]; fx(servo(.12, 520, 300, .10), '18', 5.02, 1, .2); fx(servo(1.3, 300, 210, .06), '18', 6.9, 1, .2); [fx(servo(.16, 330 + 90 * (i % 2), 470, .07), '18', 8.6 + i * .21, 1, .2) for i in range(4)]
     # night
     walk('19a', 0, 5.2, 8, .7, .2, True); walk('20', 0, 2.7, 6, .55, .4, True); fx(servo(.7, 260, 340, .05), '20', 2.6, 1, .3); fx(servo(.5, 280, 380, .05), '21a', .7, 1, .1); fx(servo(1.4, 240, 320, .06), '22a', .5, 1, .3); fx(clack(.10, 3000), '22a', 2.0, 1, .3, .6); fx(beep(['A5', 'F#5', 'A5'], .10, .07), '22b', 2.6, 1, 0, .7); fx(np.sin(2 * np.pi * 15700 * tt(.01)) * 0, '22b', 0)
     # the button and the swarm

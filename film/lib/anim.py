@@ -47,7 +47,7 @@ class Actor:
         s.T = dict(pos=Track((0., 0., 0.)), yaw=Track(0.), crouch=Track(.012), lean=Track(0.), side=Track(0.), twist=Track(0.), shift=Track(0.), look=None, lookw=Track(1.), nod=Track(0.), tilt=Track(0.), turn=Track(0.),
                    shrugl=Track(0.), shrugr=Track(0.), breath=Track(1.), headp=Track(0.), idle=Track(1.))
         s.hand = {'l': None, 'r': None}; s.curl = {'l': Track(.28), 'r': Track(.28)}; s.point = {'l': Track(0.), 'r': Track(0.)}; s.pole = {'l': None, 'r': None}
-        s.feet = None; s.steps = None; s.f = {}; s.speech = []; s.blinks = None; s.noblink = False; s.swing = Track(0.); s.eyes_only = Track(.35); s.wrist = 62.; s.grip = {}
+        s.feet = None; s.steps = None; s.f = {}; s.speech = []; s.blinks = None; s.noblink = False; s.swing = Track(0.); s.eyes_only = Track(.35); s.wrist = 62.; s.thumb = {'l': Track(26.), 'r': Track(26.)}; s.grip = {}
     def depth(s, n):
         d = 0
         while s.par[n]: n = s.par[n]; d += 1
@@ -81,7 +81,7 @@ class Actor:
         N = int(round(s.dur * FPS)) + 1; ts = np.arange(N) / FPS; T = s.T; H = s.H; hum = s.kind == 'human'
         rnd = random.Random(s.seed * 77); st = s.steps
         look = None
-        if T['look'] is not None: look = spring([T['look'](t) for t in ts], 2.6, .85)
+        if T['look'] is not None: look = T['look']; gz = None       # gaze is blended as an angle, never as a point in space
         # mouth envelopes
         env = np.zeros(N); wide = np.zeros(N)
         for wav, t0, g in s.speech:
@@ -135,9 +135,16 @@ class Actor:
             tk = talk[i] * 1.0
             nod = T['nod'](t) + tk * 2.6 * wob(t, s.seed + 9, 1.1) + .6 * wob(t, s.seed + 5, .19) * idl; tilt = T['tilt'](t) + tk * 1.8 * wob(t, s.seed + 11, .7) + .5 * wob(t, s.seed + 6, .15) * idl; turn = T['turn'](t) + tk * 2.0 * wob(t, s.seed + 13, .8) + .6 * wob(t, s.seed + 7, .13) * idl
             if look is not None:
-                tgt = Ry.transposed() @ (V(look[i]) - p); e0 = hp + base @ V((0, -s.eye_f, s.eye_h - H['head'].z)); dv = (tgt - e0); w = T['lookw'](t)
-                y_ = math.degrees(math.atan2(dv.x, -dv.y)); p_ = math.degrees(math.atan2(dv.z, math.hypot(dv.x, dv.y))); eo = s.eyes_only(t)
-                hy, hpz = np.clip(y_ * (1 - eo * .6), -72, 72) * w, np.clip(p_ * (1 - eo), -42, 38) * w; ey, ez_ = np.clip(y_ * w - hy, -26, 26), np.clip(p_ * w - hpz, -20, 20)
+                e0 = hp + base @ V((0, -s.eye_f, s.eye_h - H['head'].z)); w = T['lookw'](t); E0 = p + Ry @ e0; fwd = Ry @ V((0, -1, 0)); by = math.degrees(math.atan2(fwd.x, -fwd.y)); wr_ = lambda a: (a + 180) % 360 - 180
+                ks = look.k; n0 = max([j for j in range(len(ks)) if ks[j][0] <= t] or [0]); n1 = min(n0 + 1, len(ks) - 1); q_ = ease((t - ks[n0][0]) / (ks[n1][0] - ks[n0][0] + 1e-9)) if n1 > n0 else 0.; an = []
+                for n_ in (n0, n1): dv = V(ks[n_][1]) - E0; an.append((wr_(math.degrees(math.atan2(dv.x, -dv.y)) - by), math.degrees(math.atan2(dv.z, math.hypot(dv.x, dv.y)))))
+                wy = an[0][0] + (an[1][0] - an[0][0]) * q_ + by; wp_ = an[0][1] + (an[1][1] - an[0][1]) * q_; nw = np.array([wy, wp_])
+                if gz is None: gz = [[nw.copy(), np.zeros(2), 2 * math.pi * 6.0, .9], [nw.copy(), np.zeros(2), 2 * math.pi * 2.3, .85]]; pr_ = nw.copy()
+                nw[0] = pr_[0] + wr_(nw[0] - pr_[0])
+                for g_ in gz:
+                    for q__ in range(4): tq_ = pr_ + (nw - pr_) * (q__ + 1) / 4; g_[1] += (g_[2] ** 2 * (tq_ - g_[0]) - 2 * g_[3] * g_[2] * g_[1]) / FPS / 4; g_[0] += g_[1] / FPS / 4
+                pr_ = nw; eo = s.eyes_only(t); y_, p_ = gz[0][0][0] - by, gz[0][0][1]; yh, ph_ = gz[1][0][0] - by, gz[1][0][1]      # eyes arrive first, the head follows
+                hy, hpz = np.clip(yh * (1 - eo * .6), -72, 72) * w, np.clip(ph_ * (1 - eo), -42, 38) * w; ey, ez_ = np.clip(y_ * w - hy, -26, 26), np.clip(p_ * w - hpz, -20, 20)
                 HG = rot('Z', hy + turn) @ rot('X', -hpz + nod) @ rot('Y', tilt)
             else: HG = base @ rot('Z', turn) @ rot('X', nod) @ rot('Y', tilt); 
             G['head'] = HG; qa, qb = base.to_quaternion(), HG.to_quaternion(); G['neck_01'] = qa.slerp(qb, .45).to_matrix()
@@ -191,6 +198,8 @@ class Actor:
                         g = g @ Matrix.Rotation(math.radians(m * c), 3, axis); G[f'{nm}_0{k+1}_{q}'] = g
                 g = G[C]; axis = (fd.cross(fn)).normalized(); tax = (axis * .55 + fd * (.8 * sg * -1) * -1 * (1 if q == 'l' else 1)).normalized() if False else axis
                 gg = g @ Matrix.Rotation(math.radians(26 * cu + 14 * pt), 3, (fd * (1 if (fd.cross(fn)).dot(fx) > 0 else -1)) ) ; 
+                if hum and s.thumb[q]:
+                    t0 = (H[f'thumb_03_{q}'] - H[f'thumb_01_{q}']).normalized(); gg = gg @ Matrix.Rotation(math.radians(s.thumb[q](t)), 3, t0.cross(fd).normalized())       # resting thumb lies along the hand
                 for k, m in enumerate((14, 34, 40)): gg = gg @ Matrix.Rotation(math.radians(m * min(1, cu + .3 * pt)), 3, axis); G[f'thumb_0{k+1}_{q}'] = gg
                 # legs
                 th, ca_, fo = f'thigh_{q}', f'calf_{q}', f'foot_{q}'; fk(th); a, b = s.legL; S = pos[th]

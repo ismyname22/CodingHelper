@@ -279,12 +279,14 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
     co_ = new_mesh(name + 'Collar', np.array(cv), cf, fabric_material(name + 'CollarM', tuple(1.25 * c for c in shirt_col), .15)); bind(co_, np.array(cw), None, subsurf=1)
     wr = bpy.data.textures.new(name + 'wr', 'CLOUDS'); wr.noise_scale = .16; wr.noise_depth = 2
     d = shirt.modifiers.new('wr', 'DISPLACE'); d.texture = wr; d.strength = .016; d.mid_level = .5; d.texture_coords = 'LOCAL'
+    shirt.modifiers.move(3, 1); shirt.modifiers.move(3, 1)      # arm, sub, wr, sol: thickness last, or the lining pokes through
     # pants
     def on_pants(i): return dom[i] in ('pelvis','thigh_l','thigh_r','calf_l','calf_r','spine_01','foot_l','foot_r') and .07 < v[i, 2] < hipz + .10
     pf = [f for f in tf if all(on_pants(i) for i in f)]; pu = sorted({i for f in pf for i in f}); pv = v.copy()
     kz = jz('calf_l').z
     for i in pu: pv[i] = v[i] + tn[i] * (.010 + .016 * np.clip((hipz - .1 - v[i, 2]) / .5, 0, 1))
     pv = push(smooth_verts(pv, pf, pu, 8, .5), pu, .008); m2 = {i: k for k, i in enumerate(pu)}
+    pf = [f for f in pf if max(v[i, 2] for i in f) < hipz - .005]; pu = sorted({i for f in pf for i in f}); m2 = {i: k for k, i in enumerate(pu)}      # nothing hidden under the shirt may poke out
     pants = new_mesh(name + 'Pants', pv[pu], [[m2[i] for i in f] for f in pf], fabric_material(name + 'PantsM', pants_col, .7)); bind(pants, W[pu], None, 2)
     d = pants.modifiers.new('wr', 'DISPLACE'); d.texture = wr; d.strength = .012; d.texture_coords = 'LOCAL'
     # shoes
@@ -503,8 +505,8 @@ def fabric_material(name, col, wr):
     m, nt, b = nodes(name); L = nt.links.new; N = nt.nodes.new
     setp(b, color=col, rough=.92, sheen=.05, sheen_r=.6, spec=.16); tc = N('ShaderNodeTexCoord')
     mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (4.6, 2.2, 2.0); mp.inputs['Rotation'].default_value = (.25, .4, .2); L(tc.outputs['Generated'], mp.inputs[0])
-    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.5; n.inputs['Detail'].default_value = 1.0; n.inputs['Distortion'].default_value = .5; L(mp.outputs[0], n.inputs['Vector'])
-    n2 = N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 2.1; n2.inputs['Detail'].default_value = 0; n2.inputs['Distortion'].default_value = .9; L(mp.outputs[0], n2.inputs['Vector'])
+    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.5; n.inputs['Detail'].default_value = 1.0; n.inputs['Distortion'].default_value = 0; L(mp.outputs[0], n.inputs['Vector'])
+    n2 = N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 2.1; n2.inputs['Detail'].default_value = 0; n2.inputs['Distortion'].default_value = 0; L(mp.outputs[0], n2.inputs['Vector'])
     a = N('ShaderNodeMath'); a.operation = 'SUBTRACT'; a.inputs[1].default_value = .5; L(n2.outputs[0], a.inputs[0]); c = N('ShaderNodeMath'); c.operation = 'ABSOLUTE'; L(a.outputs[0], c.inputs[0])
     e = N('ShaderNodeMapRange'); e.interpolation_type = 'SMOOTHSTEP'; e.inputs[1].default_value = 0; e.inputs[2].default_value = .24; e.inputs[3].default_value = 1; e.inputs[4].default_value = 0; L(c.outputs[0], e.inputs[0])
     s = N('ShaderNodeMath'); s.operation = 'MULTIPLY_ADD'; s.inputs[1].default_value = .13; L(e.outputs[0], s.inputs[0]); L(n.outputs[0], s.inputs[2])
