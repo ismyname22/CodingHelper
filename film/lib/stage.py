@@ -2,11 +2,23 @@ import bpy, os, sys, math, random, time, numpy as np
 from mathutils import Vector, Matrix
 from anim import Actor, Track, spring, wob, animate, ease, rot, FPS
 import human, robot
-SCR = '/tmp/claude-0/s/888709046656/scratchpad'
+SCR = os.environ.get('FILM_SCR', '/tmp/claude-0/s/888709046656/scratchpad')
 ASSETS = os.environ.get('FILM_ASSETS', SCR + '/assets')
 V = Vector
 def reset(): bpy.ops.wm.read_factory_settings(use_empty=True); import anim; anim._C.clear(); return bpy.context.scene
 
+def gpu():
+    """GPU=1: render on the graphics card (OptiX, else CUDA / Metal / HIP). returns the device names, stops if there is none"""
+    if os.environ.get('GPU') != '1': return []
+    p = bpy.context.preferences.addons['cycles'].preferences
+    for k in ('OPTIX', 'CUDA', 'METAL', 'HIP'):
+        try: p.compute_device_type = k; p.refresh_devices()
+        except Exception: continue
+        D = [d for d in p.devices if d.type == k]
+        if D:
+            for d in p.devices: d.use = d.type == k
+            return [k] + [d.name for d in D]
+    raise SystemExit('GPU=1, but no usable graphics card found')
 class Stage:
     def __init__(s, dur, seed=1):
         s.sc = reset(); s.dur = dur; s.seed = seed; s.actors = {}; s.sc.render.fps = FPS; s.sc.frame_start = 1; s.sc.frame_end = int(round(dur * FPS)); s.objs = {}; s.updates = []
@@ -83,6 +95,8 @@ class Stage:
             animate(l, 'location', None, lambda t: tuple(at(t)[0]), s.dur); animate(l, 'rotation_quaternion', None, lambda t: tuple((at(t)[1] - at(t)[0]).to_track_quat('-Z', 'Y')), s.dur)
     rime, rimc, rims = float(os.environ.get('RIME', 90)), (1, .84, .70), 1
     def setup(s, w=1280, h=720, spp=24, exposure=0, bounces=(4, 2, 2, 4), clamp=6, adaptive=.03):
+        dev = gpu(); s.sc.cycles.device = 'GPU' if dev else 'CPU'; s.sc.cycles.denoising_use_gpu = bool(dev)
+        if dev: print('GPU', *dev, flush=True)
         r = s.sc.render; r.engine = 'CYCLES'; c = s.sc.cycles; r.resolution_x, r.resolution_y = w, h; r.resolution_percentage = 100
         c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = adaptive; c.adaptive_min_samples = 6; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'FAST'; c.denoising_quality = 'BALANCED'
         c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = bounces[0], bounces[1], bounces[2], 8; c.transmission_bounces = 3; c.volume_bounces = 0

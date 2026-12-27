@@ -5,7 +5,7 @@ os.environ.setdefault('OMP_NUM_THREADS', '1')
 import numpy as np, cv2, OpenEXR, PyOpenColorIO as ocio
 from PIL import Image, ImageDraw, ImageFont
 import swarm; cv2.setNumThreads(1)
-SCR = '/tmp/claude-0/s/888709046656/scratchpad'; ASSETS = os.environ.get('FILM_ASSETS', SCR + '/assets'); FR = SCR + '/fr'; OUT = SCR + '/seg'; W, H = 1920, 1080; F32 = np.float32
+SCR = os.environ.get('FILM_SCR', '/tmp/claude-0/s/888709046656/scratchpad'); ASSETS = os.environ.get('FILM_ASSETS', SCR + '/assets'); FR = SCR + '/fr'; OUT = SCR + '/seg'; W, H = 1920, 1080; F32 = np.float32
 SRC = open(os.path.dirname(os.path.abspath(__file__)) + '/shots.py').read()
 SHOTS = [(m[1], float(m[2]), int(m[3])) for m in re.finditer(r"@shot\('(\w+)', ([\d.]+), (\d)", SRC) if m[1] != '29p']; DUR = {a: b for a, b, c in SHOTS}; STEP = {a: c for a, b, c in SHOTS}
 START = {}; _t = 0
