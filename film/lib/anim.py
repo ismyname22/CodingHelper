@@ -198,8 +198,9 @@ class Actor:
                         g = g @ Matrix.Rotation(math.radians(m * c), 3, axis); G[f'{nm}_0{k+1}_{q}'] = g
                 g = G[C]; axis = (fd.cross(fn)).normalized(); tax = (axis * .55 + fd * (.8 * sg * -1) * -1 * (1 if q == 'l' else 1)).normalized() if False else axis
                 gg = g @ Matrix.Rotation(math.radians(26 * cu + 14 * pt), 3, (fd * (1 if (fd.cross(fn)).dot(fx) > 0 else -1)) ) ; 
-                if hum and s.thumb[q]:
+                if (hum or getattr(s, 'padgrip', None)) and s.thumb[q]:
                     t0 = (H[f'thumb_03_{q}'] - H[f'thumb_01_{q}']).normalized(); gg = gg @ Matrix.Rotation(math.radians(s.thumb[q](t)), 3, t0.cross(fd).normalized())       # resting thumb lies along the hand
+                if getattr(s, 'padgrip', None): t0 = (H[f'thumb_03_{q}'] - H[f'thumb_01_{q}']).normalized(); gg = Matrix.Rotation(math.radians(s.padgrip[q](t)) * (1 if (g @ fd).cross(g @ fn).dot(g @ t0) > 0 else -1), 3, (g @ fd).normalized()) @ gg      # thumb comes over the top of the pad
                 for k, m in enumerate((14, 34, 40)): gg = gg @ Matrix.Rotation(math.radians(m * min(1, cu + .3 * pt)), 3, axis); G[f'thumb_0{k+1}_{q}'] = gg
                 # legs
                 th, ca_, fo = f'thigh_{q}', f'calf_{q}', f'foot_{q}'; fk(th); a, b = s.legL; S = pos[th]
