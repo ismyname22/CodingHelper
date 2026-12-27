@@ -75,7 +75,7 @@ def mblur(C, v, z, shutter=.5, n=9):
         for dx in range(-4, 5, 2): q = np.roll(ms, (dy, dx), (0, 1)); m = q > best; best[m] = q[m]; bv[m] = np.roll(sm, (dy, dx), (0, 1))[m]
     vd = cv2.GaussianBlur(cv2.resize(bv, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 3); md = np.hypot(vd[..., 0], vd[..., 1]) + 1e-3; acc = C * 1e-1; ws = np.full(z.shape, 1e-1, F32)
     for k in np.linspace(-.5, .5, n):
-        kk = k + jit; o = vd * shutter * kk[..., None]; D = warp(C, o[..., 0], o[..., 1]); zs = warp(z, o[..., 0], o[..., 1], cv2.INTER_NEAREST); vs = warp(sp, o[..., 0], o[..., 1]); reach = np.abs(kk) * shutter * md; front = (zs < z * 1.03 + .02); w_ = np.where(front, np.clip(vs * shutter * .5 - reach + 1, 0, 1), np.clip(sp * shutter * .5 - reach + 1, 0, 1)); acc += D * w_[..., None]; ws += w_
+        kk = k + jit; o = vd * shutter * kk[..., None]; D = warp(C, o[..., 0], o[..., 1]); zs = warp(z, o[..., 0], o[..., 1], cv2.INTER_NEAREST); vs = warp(sp, o[..., 0], o[..., 1]); reach = np.abs(kk) * shutter * md; front = (zs < z * 1.03 + .02); w_ = np.where(front, np.clip(vs * shutter * .5 - reach + 1, 0, 1), np.clip(sp * shutter * .5 - reach + 1, 0, 1)); acc += D * w_[..., None] + C * (1 - w_[..., None]); ws += 1      # what cannot reach this pixel is replaced by the pixel itself
     return acc / ws[..., None]
 # ---------------------------------------------------------------- haze + swarm
 def camera(id, f, h, w): c, _ = cam(id); r = c[f - 1]; M = r[:16].reshape(4, 4); return M, r[16] / 36 * w
