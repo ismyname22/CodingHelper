@@ -415,4 +415,7 @@ if __name__ == '__main__':
         out = f'{SCR}/fr/{id}'; os.makedirs(out, exist_ok=True); fr = list(range(1, int(d['dur'] * FPS) + 1, d['step'])); last = int(d['dur'] * FPS); fr += [last] if fr[-1] != last else []
         cam = []
         for f in range(1, last + 1): st.sc.frame_set(f); cam.append(np.r_[np.array(st.camera.matrix_world).ravel(), st.camera.data.lens])
-        np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9))); print('DONE' if ok else 'PARTIAL', id, round(time.time() - t0), flush=True)
+        np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9)));
+        if ok and d['step'] > 1:        # quick motion: render the in-between frames too
+            import subprocess; r_ = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/post.py', id, 'fast'], capture_output=True, text=True); ex = [int(q) for l in r_.stdout.splitlines() if l.startswith('FAST') for q in l.split()[1:]]; print('fast motion', len(ex), r_.stderr[-300:], flush=True); ok = st.seq(out, ex, float(os.environ.get('BUDGET', 1e9)))
+        print('DONE' if ok else 'PARTIAL', id, round(time.time() - t0), flush=True)

@@ -43,18 +43,23 @@ def clean(id, f):
     return np.maximum(np.expm1(acc / ws[..., None]) / 4, 0)
 # ---------------------------------------------------------------- in-between frames
 def splat(flow, z, k):
-    """move flow k frames along itself; nearest surface wins. returns flow at the new position + coverage"""
-    h, w = z.shape; x, y = grid(h, w); tx = x + flow[..., 0] * k; ty = y + flow[..., 1] * k; F = np.zeros((h * w, 2), F32); Z = np.full(h * w, 1e12, F32); x0 = np.floor(tx).astype(np.int32); y0 = np.floor(ty).astype(np.int32)
-    idx, zz, fl = [], [], []
+    """move flow k frames along itself; nearest surface wins, samples from motion edges (mixed vectors) only count where nothing better lands.
+    returns flow at the new position, depth, confidence (1 solid, .02 edge sample, 0 hole)"""
+    h, w = z.shape; x, y = grid(h, w); kr = np.ones((3, 3), np.uint8); rough = (np.stack([cv2.dilate(flow[..., c], kr) - cv2.erode(flow[..., c], kr) for c in (0, 1)], -1).max(-1) > np.maximum(.8, .06 * np.hypot(flow[..., 0], flow[..., 1]))); lift = np.where(rough, 1e9, 0).astype(np.float64) + z
+    tx = x + flow[..., 0] * k; ty = y + flow[..., 1] * k; F = np.zeros((h * w, 2), F32); Z = np.full(h * w, 1e12, F32); C = np.zeros(h * w, F32); x0 = np.floor(tx).astype(np.int32); y0 = np.floor(ty).astype(np.int32); idx, zz, fl, zo, cf = [], [], [], [], []
     for ox in (0, 1):
         for oy in (0, 1):
-            wx = np.abs(1 - ox - (tx - x0)); wy = np.abs(1 - oy - (ty - y0)); m = (wx * wy > .2) & (x0 + ox >= 0) & (x0 + ox < w) & (y0 + oy >= 0) & (y0 + oy < h); idx.append(((y0 + oy) * w + x0 + ox)[m]); zz.append(z[m]); fl.append(flow[m])
-    idx = np.concatenate(idx); zz = np.concatenate(zz); fl = np.concatenate(fl); o = np.argsort(-zz, kind='stable'); F[idx[o]] = fl[o]; Z[idx[o]] = zz[o]; return F.reshape(h, w, 2), Z.reshape(h, w)
+            wx = np.abs(1 - ox - (tx - x0)); wy = np.abs(1 - oy - (ty - y0)); m = (wx * wy > .12) & (x0 + ox >= 0) & (x0 + ox < w) & (y0 + oy >= 0) & (y0 + oy < h); idx.append(((y0 + oy) * w + x0 + ox)[m]); zz.append(lift[m]); fl.append(flow[m]); zo.append(z[m]); cf.append(np.where(rough, .02, 1)[m])
+    idx, zz, fl, zo, cf = (np.concatenate(q) for q in (idx, zz, fl, zo, cf)); o = np.argsort(-zz, kind='stable'); F[idx[o]] = fl[o]; Z[idx[o]] = zo[o]; C[idx[o]] = cf[o]; F = F.reshape(h, w, 2); Z = Z.reshape(h, w); C = C.reshape(h, w)
+    for need in (4, 4, 5):          # close pinholes left by resampling, keep real disocclusions open
+        ok = (C > .5).astype(F32); c = cv2.boxFilter(ok, -1, (3, 3), normalize=False, borderType=cv2.BORDER_REPLICATE); m = (C == 0) & (c >= need)
+        if not m.any(): break
+        s = cv2.boxFilter(F * ok[..., None], -1, (3, 3), normalize=False, borderType=cv2.BORDER_REPLICATE); q = cv2.boxFilter(np.where(ok > 0, Z, 0), -1, (3, 3), normalize=False, borderType=cv2.BORDER_REPLICATE); F[m] = (s / np.maximum(c, 1)[..., None])[m]; Z[m] = (q / np.maximum(c, 1))[m]; C[m] = 1
+    return F, Z, C
 def tween(id, a, b, m):
-    ka, kb = m - a, b - m; A, B = clean(id, a), clean(id, b); _, va, za = load(id, a); _, vb, zb = load(id, b); Fa, Za = splat(vnext(va), np.minimum(za, 1e6), ka); Fb, Zb = splat(vprev(vb), np.minimum(zb, 1e6), kb); ha, hb = Za > 1e11, Zb > 1e11
-    Fa[ha] = -Fb[ha]; Fb[hb] = np.where(ha[hb][:, None], 0, -Fa[hb])
-    ca = warp(np.log1p(A * 4), -Fa[..., 0] * ka, -Fa[..., 1] * ka, cv2.INTER_CUBIC); cb = warp(np.log1p(B * 4), -Fb[..., 0] * kb, -Fb[..., 1] * kb, cv2.INTER_CUBIC); wa = np.full(za.shape, kb / (ka + kb), F32); wa[ha & ~hb] = .02; wa[hb & ~ha] = .98
-    occ = (~ha & ~hb); d = .05 * np.minimum(Za, Zb) + .05; wa[occ & (Za > Zb + d)] = .04; wa[occ & (Zb > Za + d)] = .96; wa = cv2.GaussianBlur(wa, (0, 0), .8)[..., None]
+    ka, kb = m - a, b - m; A, B = clean(id, a), clean(id, b); _, va, za = load(id, a); _, vb, zb = load(id, b); Fa, Za, Qa = splat(vnext(va), np.minimum(za, 1e6), ka); Fb, Zb, Qb = splat(vprev(vb), np.minimum(zb, 1e6), kb); ha, hb = Qa == 0, Qb == 0
+    Fa[ha] = -Fb[ha]; Fb[hb] = np.where(ha[hb][:, None], 0, -Fa[hb]); occ = (Qa > .5) & (Qb > .5); d = .05 * np.minimum(Za, Zb) + .05; Qa = np.where(occ & (Za > Zb + d), .001, Qa); Qb = np.where(occ & (Zb > Za + d), .001, Qb)
+    ca = warp(np.log1p(A * 4), -Fa[..., 0] * ka, -Fa[..., 1] * ka, cv2.INTER_CUBIC); cb = warp(np.log1p(B * 4), -Fb[..., 0] * kb, -Fb[..., 1] * kb, cv2.INTER_CUBIC); wa = ((Qa + 1e-5) * kb / ((Qa + 1e-5) * kb + (Qb + 1e-5) * ka)).astype(F32); wa = np.where((wa > .02) & (wa < .98), cv2.GaussianBlur(wa, (0, 0), .8), wa)[..., None]
     c = np.maximum(np.expm1(ca * wa + cb * (1 - wa)) / 4, 0); return c, np.concatenate([np.where((wa > .5), -Fa, Fb), np.where(wa > .5, Fa, -Fb)], -1), np.minimum(np.minimum(Za, Zb), 1e6)
 def frame(id, f):
     """clean linear image, forward velocity (px/frame), depth at local frame f (1-based)"""
@@ -154,7 +159,17 @@ def encode(id, procs=4, crf=13):
     with Pool(procs) as P:
         for im in P.imap(work, [(id, f) for f in range(1, N + 1)], chunksize=6): p.stdin.write(im.tobytes())
     p.stdin.close(); assert p.wait() == 0; os.replace(o + '.tmp.mp4', o); print('SEG', id, N, flush=True)
+def fast(id, lim=13):
+    """in-between frames whose motion is too quick to interpolate cleanly: these get rendered for real"""
+    fs = frames(id); out = []
+    for a, b in zip(fs, fs[1:]):
+        if b - a < 2: continue
+        q = 0
+        for f, g in ((a, vnext), (b, vprev)): v = np.nan_to_num(g(load(id, f)[1])); q = max(q, float(np.percentile(np.hypot(v[..., 0], v[..., 1]), 99)))
+        if q > lim: out += range(a + 1, b)
+    return out
 if __name__ == '__main__':
+    if sys.argv[2:3] == ['fast']: print('FAST', *fast(sys.argv[1])); sys.exit()
     id = sys.argv[1]
     if len(sys.argv) > 2 and sys.argv[2] == 'still':
         for f in sys.argv[3].split(','): Image.fromarray(finish(id, int(f))).save(f'{SCR}/t/p_{id}_{f}.png')
