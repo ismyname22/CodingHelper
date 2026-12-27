@@ -23,8 +23,17 @@ def gain2(id, t):
     if id in ('08a', '33a'): w = float(1 - ss(0, 1.0, t)) ** 1.6
     if id == '33b': g = (1 - .55 * float(ss(d - 4.0, d - 3.2, t))) * (1 - float(ss(d - .6, d - .1, t)))
     return g, w
+K3 = np.ones((3, 3), np.uint8)
+def disc(n): return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n, n))
+def tidy(C, z, between):
+    """grains in the out-of-focus background next to a silhouette, and dotted outlines in calculated in-between frames"""
+    L = np.log1p(np.clip(C, 0, 200) * 4).astype(F32); zz = np.minimum(z, 60).astype(F32); med = lambda q, k: np.stack([cv2.medianBlur(q[..., c], k) for c in range(3)], -1); near = cv2.erode(zz, disc(25)); far = cv2.GaussianBlur((zz > near * 1.35 + .1).astype(F32), (0, 0), .7)
+    m5 = med(L, 5); d = np.abs(L - m5).max(-1); w = far * np.clip((d - .015) / .03, 0, 1) * np.clip((.55 - d) / .2, 0, 1); L = L + (m5 - L) * w[..., None]
+    if between:
+        e = ((cv2.dilate(zz, K3) - cv2.erode(zz, K3)) > .05 * zz + .015).astype(np.uint8); e = cv2.GaussianBlur(cv2.dilate(e, K3).astype(F32), (0, 0), .8); q = med(med(L, 5), 3); L = L + (q - L) * e[..., None]
+    return np.maximum(np.expm1(L) / 4, 0)
 def finish2(id, f):
-    C, v, z = post.frame(id, f); expo = post.cam(id)[1]; C = post.mblur(C, np.clip(v, -90, 90).astype(F32), z.astype(F32), .42); t = (f - 1) / 24
+    C, v, z = post.frame(id, f); C = tidy(C, z, f not in post.frames(id)); expo = post.cam(id)[1]; C = post.mblur(C, np.clip(v, -90, 90).astype(F32), z.astype(F32), .42); t = (f - 1) / 24
     if id in post.EXT: C = post.haze(id, f, C, z)
     if id in post.SWARM: C = post.lights(id, f, C, z, expo)
     C = post.bloom(C * 2 ** expo, .06); g, wh = gain2(id, t); C = C * (g ** 2.2); C = np.ascontiguousarray(np.clip(C, 0, 500), F32); post.tone().applyRGB(C); C = cv2.resize(C, (W, H), interpolation=cv2.INTER_LANCZOS4); b = cv2.GaussianBlur(C, (0, 0), 1.7); C = C + np.clip((C - b) * .85, -.07, .07)

@@ -28,5 +28,7 @@ if __name__ == '__main__':
         out = f'{SCR}/fr2/{id}'; os.makedirs(out, exist_ok=True); last = int(round(d['dur'] * FPS)); fr = list(range(1, last + 1, d['step'])); fr += [last] if fr[-1] != last else []; cam = []
         for f in range(1, last + 1): st.sc.frame_set(f); cam.append(np.r_[np.array(st.camera.matrix_world).ravel(), st.camera.data.lens])
         np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9)))
+        if ok and d['step'] > 1:        # quick motion: render the in-between frames for real
+            import subprocess; r_ = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/post2.py', id, 'fast'], capture_output=True, text=True); assert 'FAST' in r_.stdout, r_.stderr[-600:]; ex = [int(q) for l in r_.stdout.splitlines() if l.startswith('FAST') for q in l.split()[1:]]; print('fast motion', len(ex), 'of', last - len(fr), flush=True); ok = st.seq(out, ex)
         if ok: open(out + '/done', 'w').close()
         print('DONE' if ok else 'PARTIAL', id, len(fr), 'frames', round(time.time() - t0), 's', flush=True)

@@ -1,6 +1,6 @@
 """score + sound design + dialogue mix of the animation-film version. everything hangs on timeline.json (shot starts, lines, cues). -> mix2_raw.wav, subs2.json"""
 import sys, json, os, numpy as np, soundfile as sf; os.environ.setdefault('FILM_ASSETS', '/tmp/claude-0/s/888709046656/scratchpad/toon')
-import make_audio as A; from make_audio import *; from lines import L
+from make_audio import *; import make_audio as A; from lines import L
 SCR = A.SCR; TL = json.load(open(SCR + '/timeline.json')); S0 = {k: v['start'] for k, v in TL.items()}; DU = {k: v['dur'] for k, v in TL.items()}; TT = sum(DU.values()); N = int(round(TT * SR)); A.N = N; bus = {k: np.zeros((N + SR * 12, 2), np.float32) for k in ('mus', 'wet', 'fx', 'fxw', 'vo', 'vow')}; A.bus = bus; add = A.add
 at = lambda id, t=0.: S0[id] + t; end = lambda id: S0[id] + DU[id]
 def cue(id, n, i=0): c = [t for a, t, k in TL[id]['cues'] if a == n]; return S0[id] + c[i]
