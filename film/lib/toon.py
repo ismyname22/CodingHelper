@@ -105,13 +105,49 @@ def skincol(v):
     c = np.tile(SKIN, (len(v), 1)); x = np.abs(v[:, 0]); r = np.exp(-(((x - .082) / .034) ** 2 + ((v[:, 2] - 1.585) / .026) ** 2)) * (v[:, 1] < -.04) * .50 + np.exp(-(np.linalg.norm(v - A3(0, -.185, 1.592), axis=1) / .032) ** 2) * .45 + (x > .150) * (np.abs(v[:, 2] - 1.622) < .06) * .35; r = np.clip(r, 0, .7)[:, None]
     c = c * (1 - r) + A3(.74, .250, .170) * r; s = ss(.02, -.10, -v[:, 1]) * ss(1.60, 1.70, v[:, 2]) * ss(1.83, 1.74, v[:, 2]) * .10; return c * (1 - s[:, None])
 # ------------------------------------------------------------------ build
-def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair=(.020, .012, .009), beard_on=True, young=False):
-    ao, J = skeleton(name); skin = skinmat('ToonSkin'); hm = simple(name + 'Hair', color=hair, rough=.62, sheen=0) if False else simple(name + 'Hair', color=hair, rough=.62); black = simple('ToonFrame', color=(.012, .012, .014), rough=.28); grey = simple('ToonTemple', color=(.26, .28, .31), rough=.4)
-    v, t = sculpt(face, (-.20, -.215, 1.34), (.20, .20, 1.86), .0045); mesh(name + 'Head', v, t, skin, ao, J, ('head', 'neck_01'), .03, skincol(v))
+# ------------------------------------------------------------------ child
+def kface(P):
+    """round cheeks, small nose, short thin neck"""
+    x = P.copy(); x[..., 0] = np.sqrt(x[..., 0] ** 2 + 1e-6); d = skull(P); d = su(d, ell(P, (0, -.020, 1.548), (.132, .128, .096)), .05); d = su(d, ell(x, (.070, -.088, 1.560), (.056, .044, .044)), .04); d = smax(d, -ell(x, (EX, EY - .036, EZ + .002), (.050, .036, .043)), .012)
+    d = su(d, ell(P, (0, -.150, 1.594), (.0185, .020, .0155)), .020); e = ell(x, (.158, .016, 1.614), (.017, .030, .040)); e = smax(e, -ell(x, (.178, .008, 1.618), (.012, .016, .024)), .010); d = su(d, e, .016); return su(d, cap(P, (0, .022, 1.34), (0, .018, 1.54), .062, .055), .022)
+def curls():
+    """dark curls: centre parting, two bunches tied beside the neck"""
+    r = np.random.default_rng(3); B = []
+    for q in (1, -1):
+        for i in range(15): u = i / 14; a = i * 2.4; rr = .026 + .020 * math.sin(math.pi * min(1, u * 1.15)); B.append((q * (.172 + .030 * math.sin(math.pi * u) + .020 * math.cos(a)), .018 + .026 * math.sin(a), 1.590 - .150 * u, rr + r.uniform(-.003, .004)))
+        for i in range(9): u = i / 8; B.append((q * (.060 + .105 * u), -.112 + .105 * u ** 1.4, 1.800 - .075 * u ** 1.6, .024 + r.uniform(-.003, .004)))          # soft waves along the forehead
+    for i in range(46):
+        a, b = r.uniform(0, 2 * math.pi), r.uniform(-.1, 1.35); n = A3(math.cos(a) * math.cos(b), math.sin(a) * math.cos(b), math.sin(b))
+        if n[1] > -.35 or n[2] > .8: p = A3(0, .016, 1.690) + n * A3(.158, .172, .160); B.append((*p, r.uniform(.020, .030)))
+    return B
+def hair(P, B=[]):
+    B = B or curls(); x = np.abs(P[..., 0]); d = ell(P, (0, .018, 1.692), (.166, .180, .166)); d = smax(d, -(P[..., 2] - (1.560 + .230 * ss(-.02, -.12, P[..., 1]) - .028 * ss(.02, .12, x) * ss(-.02, -.12, P[..., 1]))), .02)
+    for c in B: d = su(d, np.linalg.norm(P - A3(*c[:3]), axis=-1) - c[3], .012)
+    return d + .010 * np.exp(-(x / .006) ** 2) * (P[..., 2] > 1.70)
+def childmap(v):
+    """grown-up proportions -> child: head stays big, body gets short"""
+    v = np.asarray(v, float); z = v[..., 2]; f = lambda q: np.interp(q, [-1, 0, 1.38, 1.455, 2.455], [-.6, 0, .828, .852, 1.652]); k = .66 + (.80 - .66) * ss(1.36, 1.46, z); o = v.copy(); o[..., 0] = v[..., 0] * k; o[..., 1] = .008 + (v[..., 1] - .008) * k; o[..., 2] = f(z); return o
+def shrink(name, ao):
+    for o in bpy.data.objects:
+        if o.type != 'MESH' or o.parent != ao: continue
+        K = o.data.shape_keys.key_blocks if o.data.shape_keys else []
+        for b in [k.data for k in K] + [o.data.vertices]: c = np.empty(len(b) * 3); b.foreach_get('co', c); b.foreach_set('co', childmap(c.reshape(-1, 3)).ravel())
+        o.data.update()
+    bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
+    for e in ao.data.edit_bones: h, t = childmap(np.array([e.head, e.tail])); e.head, e.tail = h, t
+    bpy.ops.object.mode_set(mode='OBJECT'); ao['eye_h'] = float(childmap([[0, 0, EZ]])[0, 2]); ao['neck'] = float(childmap([[0, 0, 1.45]])[0, 2]); ao['k'] = .62
+def chestprint(name, txt, f, mat, ao, J):
+    cu = bpy.data.curves.new(name + 'Txt', 'FONT'); cu.body = txt; cu.size = .098; cu.align_x = 'CENTER'; cu.shear = .25; cu.offset = .0012; o = bpy.data.objects.new('tmp', cu); bpy.context.collection.objects.link(o); dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); bpy.data.objects.remove(o); import bmesh; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces)
+    for _ in range(2): bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > .010], cuts=1); bmesh.ops.triangulate(bm, faces=bm.faces)
+    V = np.array([v.co for v in bm.verts]); F = [[v.index for v in q.verts] for q in bm.faces]; bm.free(); X, Z = V[:, 0] * 1.0, 1.205 + V[:, 1]; Y = front(f, X, Z) - .0035; return mesh(name + 'Print', np.c_[X, Y, Z], np.array(F), mat, ao, J, ('spine_02', 'spine_03'), .05)
+def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair_=(.020, .012, .009), beard_on=True, young=False, child=False):
+    ao, J = skeleton(name); skin = skinmat('ToonSkin'); hm = simple(name + 'Hair', color=hair_, rough=.62); black = simple('ToonFrame', color=(.012, .012, .014), rough=.28); grey = simple('ToonTemple', color=(.26, .28, .31), rough=.4)
+    v, t = sculpt(kface if child else face, (-.20, -.215, 1.34), (.20, .20, 1.86), .0045); mesh(name + 'Head', v, t, skin, ao, J, ('head', 'neck_01'), .03, skincol(v))
     if beard_on:
-        bf = (lambda P: su(beard(P), tash(P), .010)); v, t = sculpt(bf, (-.18, -.23, 1.38), (.18, .06, 1.67), .0038); strands(hm, hair); mesh(name + 'Beard', v, t, hm, ao, J, 'head', 0)
-    surf = (lambda P: np.minimum(np.minimum(beard(P, False) - .002, face(P)), tash(P))) if beard_on else face
-    facial(name, ao, surf, hm, skin, beard_on); specs(name, ao, black, grey)
+        bf = (lambda P: su(beard(P), tash(P), .010)); v, t = sculpt(bf, (-.18, -.23, 1.38), (.18, .06, 1.67), .0038); strands(hm, hair_); mesh(name + 'Beard', v, t, hm, ao, J, 'head', 0)
+    if child: strands(hm, hair_); v, t = sculpt(hair, (-.27, -.20, 1.34), (.27, .24, 1.92), .0050); mesh(name + 'Curls', v, t, hm, ao, J, 'head', 0); [tube(f'{name}Tie{q}', [(q * .166 + .020 * math.cos(a), .016 + .020 * math.sin(a), 1.592) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)], [.008] * 14, simple('KidTie', color=(.70, .72, .80), rough=.6), ao, 'head', closed=True) for q in (1, -1)]
+    surf = (lambda P: np.minimum(np.minimum(beard(P, False) - .002, face(P)), tash(P))) if beard_on else (kface if child else face)
+    facial(name, ao, surf, hm, skin, beard_on); specs(name, ao, black, grey) if not child else specs(name, ao, simple('KidFrame', color=(.23, .085, .13), rough=.3), simple('KidTemple', color=(.45, .20, .27), rough=.3), 1.0, .0036, .0475)
     # --- body
     cl = bumpy(simple(name + 'Shirt', color=shirt, rough=.82), (22, 22, 13), .45, .016, 2); jn = simple(name + 'Jeans', color=pants, rough=.85)
     def sh_(P):
@@ -147,6 +183,7 @@ def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair=(
         def shoe(P): d = su(ell(P, (fx, -.095, .045), (.058, .100, .046)), ell(P, (fx, .022, .062), (.052, .066, .062)), .05); return smax(d, .022 - P[..., 2], .006)
         def sole(P): return smax(su(ell(P * A3(1, 1, 0) + A3(0, 0, .02), (fx, -.095, .02), (.064, .110, .5)), ell(P * A3(1, 1, 0) + A3(0, 0, .02), (fx, .022, .02), (.057, .074, .5)), .05), np.abs(P[..., 2] - .014) - .014, .006)
         v, t = sculpt(shoe, (fx - .08, -.22, .0), (fx + .08, .12, .14), .005); mesh(f'{name}Shoe{s.upper()}', v, t, simple('ToonShoe', color=(.74, .72, .68), rough=.6), ao, J, (f'foot_{s}', f'ball_{s}'), .02); v, t = sculpt(sole, (fx - .09, -.23, -.01), (fx + .09, .13, .04), .005); mesh(f'{name}Sole{s.upper()}', v, t, simple('ToonSole', color=(.80, .22, .04), rough=.6), ao, J, (f'foot_{s}', f'ball_{s}'), .02)
+    if child: chestprint(name, 'Golden', sh_, simple('KidGold', color=(.60, .36, .055), rough=.35), ao, J); shrink(name, ao)
     return ao
 def irisgrad(m):
     if 'grad' in m.node_tree.nodes: return
@@ -176,12 +213,13 @@ def facial(name, ao, surf, hm, skin, beard_on):
             if up > 0:      # dark lash line along the edge of the upper lid
                 P = [C + (R + .0026) * A3(-math.cos(a), -math.sin(a), 0) for a in np.linspace(math.radians(16), math.radians(164), 28)]; tube(f'{name}Lash{s}', P, [.0012 + .0022 * math.sin(math.pi * i / 27) for i in range(28)], lash, ao, bone)
         d = A3(-.30, -.86, .42); d /= np.linalg.norm(d); bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=.0062, location=C + d * (ER - .0040)); o = bpy.context.object; o.name = f'{name}Spark{s}'; o.data.materials.append(spark); o.data.transform(Matrix.Translation(o.location)); o.location = (0, 0, 0); o.visible_diffuse = False; o.visible_glossy = False; rigid(o, ao, 'head')
+    BR = .62 if name == 'Kid' else 1
     # --- brows: thick soft strokes that slide on the forehead
     def brow(q, up=0, inn=0, dn=0):
         P = []; R = []
         for i in range(22):
             u = i / 21; x = q * (.018 + .080 * u + inn * -.004 * (1 - u)); z = 1.7090 + .012 * math.sin(math.pi * min(1, u * 1.15) * .80) - .013 * u ** 3 + up * (.020 + .006 * math.sin(math.pi * u)) + inn * (.015 * (1 - u) ** 2 - .003 * u) - dn * (.016 * (1 - u) + .003)
-            P.append((x, z)); R.append((.0104) * (1 - .62 * u ** 2.2) * (.70 + .30 * min(1, i / 3)))
+            P.append((x, z)); R.append((.0104 * BR) * (1 - .62 * u ** 2.2) * (.70 + .30 * min(1, i / 3)))
         X, Z = np.array(P).T; Y = front(skull, X, Z) - .0035; return np.c_[X, Y, Z], R
     for s, q in (('L', 1), ('R', -1)):
         P, R = brow(q); o = tube(f'{name}Brow{s}', P, R, hm, ao, 'head', flat=.62); o.shape_key_add(name='Basis')
@@ -215,13 +253,13 @@ def tube(name, P, R, mat, ao, bone, flat=1., n=14, closed=False):
     V = tubev(P, R, flat, n, closed); k = len(P); F = [[j * n + i, j * n + (i + 1) % n, ((j + 1) % k) * n + (i + 1) % n, ((j + 1) % k) * n + i] for j in range(k if closed else k - 1) for i in range(n)]
     if not closed: F += [[k * n, (i + 1) % n, i] for i in range(n)] + [[k * n + 1, (k - 1) * n + i, (k - 1) * n + (i + 1) % n] for i in range(n)]
     o = new_mesh(name, V, F, mat); o.data.update(); import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); return rigid(o, ao, bone)
-def specs(name, ao, black, grey):
+def specs(name, ao, black, grey, e_=2 / 3.0, r_=.0046, h_=.0420):
     """glasses: rounded frames, bent slightly round the face"""
     fy = lambda x: -.1840 + 2.6 * x * x
     for q in (1, -1):
         P = []
         for a in np.linspace(0, 2 * math.pi, 56, endpoint=False):
-            c, s = math.cos(a), math.sin(a); e = 2 / 3.0; x = q * (EX + .004) + .0525 * math.copysign(abs(c) ** e, c); z = EZ - .002 + .0420 * math.copysign(abs(s) ** e, s); x += .004 * q * (s if s > 0 else 0) * abs(c); x += q * .013 * max(0, -s) * max(0, -c * q); P.append((x, fy(x), z))
-        tube(f'{name}Rim{q}', P, [.0046] * 56, black, ao, 'head', closed=True); x0 = q * (EX + .056); tube(f'{name}Hinge{q}', [(x0, fy(x0), EZ + .018), (q * .128, -.105, EZ + .020), (q * .143, -.085, EZ + .020)], [.0050, .0050, .0044], black, ao, 'head')
+            c, s = math.cos(a), math.sin(a); e = e_; x = q * (EX + .004) + .0525 * math.copysign(abs(c) ** e, c); z = EZ - .002 + h_ * math.copysign(abs(s) ** e, s); x += .004 * q * (s if s > 0 else 0) * abs(c); x += q * .013 * max(0, -s) * max(0, -c * q); P.append((x, fy(x), z))
+        tube(f'{name}Rim{q}', P, [r_] * 56, black, ao, 'head', closed=True); x0 = q * (EX + .056); tube(f'{name}Hinge{q}', [(x0, fy(x0), EZ + .018), (q * .128, -.105, EZ + .020), (q * .143, -.085, EZ + .020)], [.0050, .0050, .0044], black, ao, 'head')
         tube(f'{name}Temple{q}', [(q * .143, -.085, EZ + .020), (q * .156, -.045, EZ + .018), (q * .163, .000, EZ + .016), (q * .166, .030, EZ + .010)], [.0040] * 4, grey, ao, 'head')
     tube(name + 'Bridge', [(x, fy(x) - .003 * (1 - (x / .010) ** 2), EZ + .010 + .004 * (1 - (x / .010) ** 2)) for x in np.linspace(-.010, .010, 7)], [.0042] * 7, black, ao, 'head')

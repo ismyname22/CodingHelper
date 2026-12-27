@@ -8,7 +8,7 @@ AMB, SHADOW = .16, (.62, .60, 1.0)
 def cast(o):
     """drawn by the animators (hard shadow edge) or part of the painted set?"""
     while o:
-        if o.type == 'ARMATURE' or o.name.split('.')[0].startswith(('HAMUDI', 'Unit', 'Man', 'Young', 'Proto', 'Firefly', 'Piv')): return True
+        if o.type == 'ARMATURE' or o.name.split('.')[0].startswith(('HAMUDI', 'Unit', 'Man', 'Young', 'Kid', 'Proto', 'Firefly', 'Piv')): return True
         o = o.parent
     return False
 def cel(st):

@@ -37,7 +37,7 @@ class Actor:
         s.order = [x.name for x in b]; s.order.sort(key=lambda n: s.depth(n))
         H = s.H; s.hip0 = (H['thigh_l'] + H['thigh_r']) / 2; s.legL = ((H['calf_l'] - H['thigh_l']).length, (H['foot_l'] - H['calf_l']).length)
         s.armL = ((H['lowerarm_l'] - H['upperarm_l']).length, (H['hand_l'] - H['lowerarm_l']).length); s.ank = H['foot_l'].z; s.hw = abs(H['foot_l'].x)
-        s.toon = 'lidu_l' in H; s.eye_h = 1.640 if s.toon else {'human': 1.6376, 'robot': 1.51}[kind]; s.eye_f = {'human': .13, 'robot': .12}[kind]
+        s.toon = 'lidu_l' in H; s.eye_h = rig['eye_h'] if 'eye_h' in rig else 1.640 if s.toon else {'human': 1.6376, 'robot': 1.51}[kind]; s.eye_f = {'human': .13, 'robot': .12}[kind]
         s.hf = {}
         for q in 'lr':
             d = (H[f'middle_01_{q}'] - H[f'hand_{q}']).normalized(); lat = H[f'index_01_{q}'] - (H.get(f'pinky_01_{q}') or H[f'ring_01_{q}']); n = d.cross(lat) * (1 if q == 'l' else -1)

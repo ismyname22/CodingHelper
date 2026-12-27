@@ -27,7 +27,7 @@ class Stage:
         with bpy.data.libraries.load(ASSETS + '/cast.blend') as (a, b): b.collections = [name]
         c = b.collections[0]; s.sc.collection.children.link(c); obs = list(c.all_objects)
         if name == 'Proto': d = {o.name.split('.')[0]: o for o in obs}; d['eyes'] = [o for o in obs if o.name.startswith('ProtoEye')]; s.objs['Proto'] = d; return d
-        rig = [o for o in obs if o.type == 'ARMATURE'][0]; hum = name in ('Man', 'Young')
+        rig = [o for o in obs if o.type == 'ARMATURE'][0]; hum = name in ('Man', 'Young', 'Kid')
         face = [o for o in obs if o.type == 'MESH' and o.data.shape_keys]
         a = Actor(rig, 'human' if hum else 'robot', s.dur, seed or len(s.actors) + 1, face); a.obs = obs; s.actors[name if name not in s.actors else name + str(len(s.actors))] = a; return a
     def bake(s):
