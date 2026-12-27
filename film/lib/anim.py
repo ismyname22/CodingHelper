@@ -242,9 +242,9 @@ class Actor:
         # face
         X = {k: np.array([tr(t) for t in ts]) for k, tr in s.f.items()}; z = np.zeros(N); g = lambda k: X.get(k, z).copy()
         if hum:
-            K = {k: g(k) for k in X}; op = g('open') + env * .33; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .35; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .55 * (env > .05); K['upper'] = g('upper') + env * .20; K['part'] = g('part') + env * .22
+            K = {k: g(k) for k in X}; op = g('open') + env * .33; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .5; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .75 * (env > .05); K['upper'] = g('upper') + env * .20; K['part'] = g('part') + env * .22
             K['press'] = g('press')
-            sm = g('smile')
+            sm = g('smile') * (1 - .45 * np.clip(talk * 2.2, 0, 1)); K['smile'] = sm      # nobody speaks through a full grin
             for q in 'LR':
                 K['blink' + q] = np.maximum(np.maximum(g('blink' + q), np.clip(-lids / 22, 0, 1) * .40), bl * 1.0); K['squint' + q] = g('squint' + q) + g('squint') + sm * .42
                 for e in ('browUp', 'browIn', 'browDn', 'wide_'): 
