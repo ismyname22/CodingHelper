@@ -47,7 +47,7 @@ class Actor:
         s.T = dict(pos=Track((0., 0., 0.)), yaw=Track(0.), crouch=Track(.012), lean=Track(0.), side=Track(0.), twist=Track(0.), shift=Track(0.), look=None, lookw=Track(1.), nod=Track(0.), tilt=Track(0.), turn=Track(0.),
                    shrugl=Track(0.), shrugr=Track(0.), breath=Track(1.), headp=Track(0.), idle=Track(1.))
         s.hand = {'l': None, 'r': None}; s.curl = {'l': Track(.28), 'r': Track(.28)}; s.point = {'l': Track(0.), 'r': Track(0.)}; s.pole = {'l': None, 'r': None}
-        s.feet = None; s.steps = None; s.f = {}; s.speech = []; s.blinks = None; s.noblink = False; s.swing = Track(0.); s.eyes_only = Track(.35); s.grip = {}
+        s.feet = None; s.steps = None; s.f = {}; s.speech = []; s.blinks = None; s.noblink = False; s.swing = Track(0.); s.eyes_only = Track(.35); s.wrist = 62.; s.grip = {}
     def depth(s, n):
         d = 0
         while s.par[n]: n = s.par[n]; d += 1
@@ -107,7 +107,7 @@ class Actor:
             sac.append(c.copy())
         hs = {q: s.hand_track(q, ts) for q in 'lr'}
         Q = {n: np.zeros((N, 4)) for n in s.order}; loc = np.zeros((N, 3)); rootp = np.zeros((N, 3)); rooty = np.zeros(N); prevq = {}; eyekeys = {k: np.zeros(N) for k in ('lookx', 'lookz')}
-        lagc = None
+        lagc = None; lids = np.zeros(N)
         s.world = {k: [] for k in ('hand_l', 'hand_r', 'head')}
         for i, t in enumerate(ts):
             idl = T['idle'](t); br = T['breath'](t) * math.sin(2 * math.pi * t * .27 + s.seed); p = V(T['pos'](t)); yaw = T['yaw'](t); G = {}; walkw = 0; bob = 0; sway = 0; ph = 0
@@ -153,7 +153,11 @@ class Actor:
                 lift = max(0, (reach.z - (pos[f'clavicle_{q}'].z)) / .45) * w if w > 0 else 0
                 G[f'clavicle_{q}'] = chest @ rot('Y', -sg * (shr * 14 + min(1, lift) * 16 + br * .8)); fk(A); S = pos[A]
                 rest = S + chest @ V((sg * (.105 if hum else .10), -.055 - .5 * abs(0), -(a + b) * .955)) + V((0, (-.20 if q == 'l' else .20) * swing * (1 if st else 0) + 0.0, .02 * abs(swing) + .004 * br)) + V((.008 * wob(t, s.seed + sg, .12), .010 * wob(t, s.seed + 2 * sg, .14), 0)) * idl
-                tg = rest.lerp(reach, w); dv = tg - S; L = min(dv.length, (a + b) * .9985); dn = dv.normalized(); tg = S + dn * L
+                
+                if 0 < w < 1:
+                    r0, r1 = rest - S, reach - S; n0, n1 = r0.normalized(), r1.normalized(); k_ = max(0, .75 - n0.dot(n1)) * 4 * w * (1 - w) * .62; dr = n0.lerp(n1, w) + (chest @ V((sg * .85, -.55, 0))) * k_; dr = dr.normalized() if dr.length > .05 else (chest @ V((sg, 0, 0))); tg = S + dr * (r0.length * (1 - w) + r1.length * w) * (1 - .10 * 4 * w * (1 - w))
+                else: tg = reach if w >= 1 else rest
+                dv = tg - S; L = min(dv.length, (a + b) * .9985); dn = dv.normalized(); tg = S + dn * L
                 pl = s.pole[q]; pole = V(pl) if pl else V((sg * .55, .75, -.45)); pole = V((pole.x if pl is None else pole.x, pole.y, pole.z))
                 pole = (V((sg * .25, 1, 0))).lerp(pole, w) if hum or True else pole
                 pole = chest @ pole; pole = (pole - dn * pole.dot(dn)).normalized()
@@ -168,6 +172,8 @@ class Actor:
                 rel_d = d2; rel_n = chest @ V((-sg, .15, 0)); wantd = (Ry.transposed() @ V(wd)); wantn = (Ry.transposed() @ V(wn))
                 Gr = frame(rel_d, rel_n) @ HD0.transposed(); Gt = frame(wantd, wantn) @ HD0.transposed() if w > 0 else Gr
                 G[C] = Gr.to_quaternion().slerp(Gt.to_quaternion(), w).to_matrix()
+                hd = G[C] @ fd; ang_ = math.degrees(hd.angle(d2)); lim = s.wrist
+                if ang_ > lim: G[C] = Quaternion(hd.cross(d2).normalized(), math.radians((ang_ - lim) * .85)).to_matrix() @ G[C]
                 # split wrist twist into the forearm
                 qf = G[Bn].to_quaternion(); rel = qf.inverted() @ G[C].to_quaternion(); ax = r2; tw_ = Quaternion((rel.w, *(ax * V((rel.x, rel.y, rel.z)).dot(ax)))); 
                 if tw_.magnitude > 1e-4: tw_.normalize(); G[Bn] = (qf @ Quaternion().slerp(tw_, .55)).to_matrix()
@@ -198,6 +204,7 @@ class Actor:
                 cc = max(-1, min(1, (a * a + L * L - b * b) / (2 * a * L))); K = S + dn * a * cc + pole * a * math.sqrt(1 - cc * cc)
                 r1, r2 = (H[ca_] - H[th]).normalized(), (H[fo] - H[ca_]).normalized(); d1, d2 = (K - S).normalized(), (tg - K).normalized()
                 G[th] = frame(d1, pole) @ frame(r1, V((0, -1, 0))).transposed(); G[ca_] = frame(d2, pole) @ frame(r2, V((0, -1, 0))).transposed(); G[fo] = RF; G[f'ball_{q}'] = rot('Z', fy) @ rot('X', pitch if pitch < 0 else pitch * .15)
+            lids[i] = ez_ + sac[i][1]
             if hum:
                 sy, sz = sac[i]
                 for q in 'lr': G['eye_' + q] = HG @ rot('Z', ey + sy) @ rot('X', -(ez_ + sz))
@@ -227,7 +234,7 @@ class Actor:
             K['press'] = g('press')
             sm = g('smile')
             for q in 'LR':
-                K['blink' + q] = np.maximum(g('blink' + q), bl * 1.0); K['squint' + q] = g('squint' + q) + g('squint') + sm * .42
+                K['blink' + q] = np.maximum(np.maximum(g('blink' + q), np.clip(-lids / 22, 0, 1) * .40), bl * 1.0); K['squint' + q] = g('squint' + q) + g('squint') + sm * .42
                 for e in ('browUp', 'browIn', 'browDn', 'wide_'): 
                     if e in X: K[e.rstrip('_') + q] = K.get(e + q, z) + X[e]
                 K['browUp' + q] = K.get('browUp' + q, z) + talk * .22 * np.array([max(0, wob(t, s.seed + 21, .6)) for t in ts])
@@ -261,7 +268,7 @@ class Actor:
             else: sw = fr
             if sw is None: P, y = plant(k); out[q] = (P, y, 24 * max(0, fr - .55) / .45 if ph < n else 0); 
             else:
-                A, ya = plant(k - 1); Bp, yb = plant(k + 1); e = ease(sw); P = A.lerp(Bp, e); P.z = .085 * math.sin(math.pi * min(1, sw * 1.02)) ** 1.1 if (Bp - A).length > .01 else 0; out[q] = (P, ya + (yb - ya) * e, np.interp(sw, [0, .3, .75, 1], [24, 30, -14, -2]) if (Bp - A).length > .01 else 0)
+                A, ya = plant(k - 1); Bp, yb = plant(k + 1); e = sw * sw * (3 - 2 * sw); P = A.lerp(Bp, e); P.z = .085 * math.sin(math.pi * min(1, sw * 1.02)) ** 1.1 if (Bp - A).length > .01 else 0; out[q] = (P, ya + (yb - ya) * e, np.interp(sw, [0, .3, .75, 1], [24, 30, -14, -2]) if (Bp - A).length > .01 else 0)
         return out
     def hand_track(s, q, ts):
         k = s.hand[q]; N = len(ts)

@@ -39,7 +39,7 @@ def lounge(st, time='dawn', lamps=1.0, fill=1.0):
     a = st.area((0, -.4, 3.12), (0, -.4, 0), 34 * fill, 3.5, (1, .88, .74), sy=2); a.visible_glossy = False; return st
 def room26(st, lamp=1.0):
     st.link('Room26'); st.bg.inputs[0].default_value = (.01, .013, .02, 1)
-    st.spot((.62, -.245, 1.13), (.72, -.42, .75), 34 * lamp, 125, (1, .66, .36), .035, .8); st.point((.62, -.30, 1.12), 4.2 * lamp, (1, .66, .36), .05); a = st.area((1.13, -.42, .98), (.9, -1.6, 1.25), 3.2, .30, (.55, .75, 1), sy=.2); a.visible_glossy = False
+    st.spot((.62, -.245, 1.13), (.72, -.42, .75), 34 * lamp, 125, (1, .66, .36), .035, .8); st.point((.62, -.30, 1.12), 4.2 * lamp, (1, .66, .36), .05); a = st.mon = st.area((1.13, -.42, .98), (.9, -1.6, 1.25), 3.2, .30, (.55, .75, 1), sy=.2); a.visible_glossy = False
     a = st.area((-.2, -1.5, 2.45), (-.2, -1.3, 0), 17, 1.3, (1, .80, .60)); a.visible_glossy = False; a = st.area((.75, -2.70, 1.55), (.2, 0, 1.2), 7, .9, (.42, .58, 1)); a.visible_glossy = False; return st
 def ext(st, time='dawn', house=1.0):
     c = st.link('Ext'); sky(st, time, {'day': .8, 'dawn': .75, 'dusk': 1.25, 'night': 2.6}[time], cam_strength={'day': .9, 'dawn': .85, 'dusk': 1.35, 'night': 2.6}[time]); sea_anim(st)

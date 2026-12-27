@@ -95,7 +95,7 @@ class Strands:
                 a, b = base + i*segs + k, base + i*segs + (k+1) % segs
                 s.f.append([a, b, b + segs, a + segs])
 
-def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col=(.020,.0215,.026), pants_col=(.03,.045,.075), seed=1):
+def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col=(.027,.029,.034), pants_col=(.03,.045,.075), seed=1):
     rnd = random.Random(seed); nr = np.random.default_rng(seed)
     v0, faces, grp = load_base()
     M = 'macrodetails/'
@@ -188,6 +188,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
     used = sorted({i for f in bf for i in f}); mp = {i: k for k, i in enumerate(used)}
     skin = skin_material(name)
     body = new_mesh(name + 'Skin', v[used], [[mp[i] for i in f] for f in bf], skin)
+    HB.clear(); HB.update({b.name: (np.array(b.head_local), np.array(b.tail_local)) for b in ao.data.bones})
     skin_masks(body, v[used], W[used], bones, eyec, bn[used], beard, dom[used])
     bind(body, W[used], {k: d[used] for k, d in keys.items()}, subsurf=1); out['skin'] = body
     # teeth + tongue
@@ -454,9 +455,20 @@ def skin_masks(ob, p, W, bones, eyec, n, beard, dom):
     side = sst(.046, .070, x) * sst(mc[1] + .050, mc[1] + .118, y); back = sst(cy, cy + .05, y)
     sc = np.maximum(side, back) * (1 - sst(ez + .05, ez + .085, z)) * sst(mc[2] - .005, mc[2] + .02, z) * head * (1 - sst(.074, .084, x)) * .36
     inner = head * (x < .034) * (np.abs(z - mc[2] + .002) < .020) * sst(.010, .014, y - mc[1] - (x / .03) ** 2 * .014)
-    for nme, a in (('inner', inner), ('lip', lipmask), ('red', red), ('beard', np.maximum(bd, sc))):
+    nail = np.zeros(len(p))
+    for sd, sg in (('l', 1), ('r', -1)):
+        J = lambda b: HB[f'{b}_{sd}']
+        d_ = J('middle_01')[0] - J('hand')[0]; d_ /= np.linalg.norm(d_); la = J('index_01')[0] - J('pinky_01')[0]; pn = np.cross(d_, la) * sg; pn /= np.linalg.norm(pn)
+        if pn @ np.array([-sg, 0, -.3]) < 0: pn = -pn
+        for fi in ('thumb', 'index', 'middle', 'ring', 'pinky'):
+            for k in (2, 3):
+                h_, t_ = J(f'{fi}_0{k}'); ax = t_ - h_; Ln = np.linalg.norm(ax); ax = ax / Ln; m_ = np.isin(dom, [f'{fi}_01_{sd}', f'{fi}_02_{sd}', f'{fi}_03_{sd}']); r_ = p - h_; u_ = r_ @ ax; up = -pn if fi != 'thumb' else np.cross(ax, np.cross(-pn * .55 + la / np.linalg.norm(la) * .8, ax)); up = up - ax * (up @ ax); up /= np.linalg.norm(up); o_ = r_ - u_[:, None] * ax; dors = (o_ @ up) / (np.linalg.norm(o_, axis=1) + 1e-6)
+                red += m_ * .42 * np.exp(-(u_ / .006) ** 2) * np.clip(dors, 0, 1)
+                if k == 3: nail = np.maximum(nail, m_ * sst(.62, .80, dors) * sst(.38, .52, u_ / Ln) * (u_ / Ln < 1.25))
+    for nme, a in (('nail', nail), ('inner', inner), ('lip', lipmask), ('red', red), ('beard', np.maximum(bd, sc))):
         ob.data.attributes.new(nme, 'FLOAT', 'POINT').data.foreach_set('value', a)
 MOUTH = [None]
+HB = {}
 MOUTH_REST = (0., -.1618, 1.5796)
 
 def skin_material(name):
@@ -478,8 +490,9 @@ def skin_material(name):
     c = mix(link_attr(nt, 'beard').outputs['Fac'], c, (.17, .105, .078))
     c = mix(link_attr(nt, 'lip').outputs['Fac'], c, (.47, .22, .18))
     c = mix(link_attr(nt, 'inner').outputs['Fac'], c, (.045, .012, .010))
+    nl = link_attr(nt, 'nail').outputs['Fac']; c = mix(nl, c, (.70, .46, .38)); ro = N('ShaderNodeMapRange'); L(nl, ro.inputs[0]); ro.inputs[3].default_value = .43; ro.inputs[4].default_value = .18
     L(c, b.inputs['Base Color'])
-    setp(b, rough=.43, sss=.08, spec=.46); b.inputs['Subsurface Radius'].default_value = (1, .32, .16); b.inputs['Subsurface Scale'].default_value = .0065
+    setp(b, rough=.43, sss=.08, spec=.46); L(ro.outputs[0], b.inputs['Roughness']); b.inputs['Subsurface Radius'].default_value = (1, .32, .16); b.inputs['Subsurface Scale'].default_value = .0065
     vo = N('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 900; L(at.outputs['Vector'], vo.inputs['Vector'])
     n3 = N('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 160; n3.inputs['Detail'].default_value = 3; L(at.outputs['Vector'], n3.inputs['Vector'])
     ad = N('ShaderNodeMath'); ad.operation = 'ADD'; L(vo.outputs[0], ad.inputs[0]); L(n3.outputs[0], ad.inputs[1])
@@ -528,7 +541,7 @@ def eye_material(name, iris=((.15, .068, .026), (.055, .022, .009))):
     g_ = N('ShaderNodeNewGeometry'); inc = node('ShaderNodeVectorMath', g_.outputs['Incoming'], (-1, -1, -1), operation='MULTIPLY'); rf = node('ShaderNodeVectorMath', inc, g_.outputs['Normal'], operation='REFLECT')
     cm = node('ShaderNodeVectorTransform', rf, vector_type='VECTOR', convert_from='WORLD', convert_to='CAMERA'); s_ = N('ShaderNodeSeparateXYZ'); L(cm, s_.inputs[0]); M = lambda op, a, b=None: node('ShaderNodeMath', a, b, operation=op)
     def box(o, c, w): return node('ShaderNodeMapRange', M('ABSOLUTE', M('SUBTRACT', o, c)), w * .75, w, 1., 0.)
-    front = M('LESS_THAN', s_.outputs[2], 0.); main = M('MULTIPLY', box(s_.outputs[0], -.42, .20), box(s_.outputs[1], .46, .24)); fill = M('MULTIPLY', M('MULTIPLY', box(s_.outputs[0], .55, .14), box(s_.outputs[1], -.30, .20)), .10)
+    front = M('LESS_THAN', s_.outputs[2], 0.); main = M('MULTIPLY', box(s_.outputs[0], -.40, .27), box(s_.outputs[1], .44, .30)); fill = M('MULTIPLY', M('MULTIPLY', box(s_.outputs[0], .55, .14), box(s_.outputs[1], -.30, .20)), .10)
     cor = node('ShaderNodeMapRange', ac.outputs[0], .50, .62, 1., 0.); val = N('ShaderNodeValue'); val.name = val.label = 'catch'; val.outputs[0].default_value = 1.6
     L(M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', M('ADD', main, fill), front), cor), val.outputs[0]), b.inputs['Emission Strength']); b.inputs['Emission Color'].default_value = (1, .97, .92, 1); return m
 

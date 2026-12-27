@@ -72,15 +72,25 @@ class Stage:
         with bpy.data.libraries.load(f'{ASSETS}/{blend}') as (a, b): b.collections = [name]
         c = b.collections[0]; s.sc.collection.children.link(c); return c
     # ---- render
+    def rim(s, exposure):
+        """edge light from behind that only touches the man: keeps him readable in every set"""
+        for k, a in s.actors.items():
+            if a.kind != 'human' or getattr(s, 'norim', False) or not getattr(a, 'obs', None): continue
+            col = bpy.data.collections.new('RimOnly'); [col.objects.link(o) for o in a.obs if o.type == 'MESH' and not any(q in o.name for q in ('Eye', 'Lens'))]; W = a.world['head']; c = s.camera; N_ = len(W)
+            l = s.area((0, 0, 2), (0, 0, 1), (s.rime * (2.6 if any(c.name.startswith('Ext') for c in bpy.data.collections) else 1)) * 2 ** -exposure, .9, s.rimc); l.visible_glossy = False; l.light_linking.receiver_collection = col; l.rotation_mode = 'QUATERNION'; pos = []
+            for f in range(1, N_ + 1, 6): s.sc.frame_set(f); pos.append((c.matrix_world.translation.copy(), V(W[min(N_ - 1, f - 1)][0])))
+            def at(t): i = t * FPS / 6; j = min(len(pos) - 2, int(i)) if len(pos) > 1 else 0; q = min(1, i - j); a_, b_ = pos[j], pos[min(j + 1, len(pos) - 1)]; C_, H_ = a_[0].lerp(b_[0], q), a_[1].lerp(b_[1], q); v = (H_ - C_) * V((1, 1, 0)); v = v.normalized() if v.length > .01 else V((0, 1, 0)); r = V((v.y, -v.x, 0)); return H_ + v * 1.05 + r * .75 * s.rims + V((0, 0, .75)), H_ - V((0, 0, .12))
+            animate(l, 'location', None, lambda t: tuple(at(t)[0]), s.dur); animate(l, 'rotation_quaternion', None, lambda t: tuple((at(t)[1] - at(t)[0]).to_track_quat('-Z', 'Y')), s.dur)
+    rime, rimc, rims = float(os.environ.get('RIME', 90)), (1, .84, .70), 1
     def setup(s, w=1280, h=720, spp=24, exposure=0, bounces=(4, 2, 2, 4), clamp=6, adaptive=.03):
         r = s.sc.render; r.engine = 'CYCLES'; c = s.sc.cycles; r.resolution_x, r.resolution_y = w, h; r.resolution_percentage = 100
         c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = adaptive; c.adaptive_min_samples = 6; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'FAST'; c.denoising_quality = 'BALANCED'
         c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = bounces[0], bounces[1], bounces[2], 8; c.transmission_bounces = 3; c.volume_bounces = 0
         c.sample_clamp_indirect = clamp; c.sample_clamp_direct = getattr(s, 'clampd', 0); c.caustics_reflective = False; c.caustics_refractive = False; c.blur_glossy = 1.0; c.use_light_tree = True
         c.use_auto_tile = False; r.use_persistent_data = True; c.seed = s.seed; c.use_animated_seed = True; c.debug_use_spatial_splits = False
-        r.use_motion_blur = False; vl = s.sc.view_layers[0];
+        r.use_motion_blur = False; vl = s.sc.view_layers[0]; s.rim(exposure);
         for m in bpy.data.materials:                      # eye light keeps the same visual weight at every exposure
-            if m.node_tree and 'catch' in m.node_tree.nodes: m.node_tree.nodes['catch'].outputs[0].default_value = 1.5 * 2 ** -exposure * getattr(s, 'catch', 1.0)
+            if m.node_tree and 'catch' in m.node_tree.nodes: m.node_tree.nodes['catch'].outputs[0].default_value = 3.2 * 2 ** -exposure * getattr(s, 'catch', 1.0)
         vl.use_pass_vector = True; vl.use_pass_z = True; r.film_transparent = False
         s.sc.view_settings.view_transform = 'AgX'; s.sc.view_settings.exposure = exposure; s.exposure = exposure; r.dither_intensity = 0
     def still(s, frame, path):

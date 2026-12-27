@@ -11,7 +11,7 @@ SHOTS = [(m[1], float(m[2]), int(m[3])) for m in re.finditer(r"@shot\('(\w+)', (
 START = {}; _t = 0
 for a, b, c in SHOTS: START[a] = _t; _t += b
 EXT = {'03a': 1.0, '03b': 1.0, '23a': .8, '24b': .8, '25': 1.0, '26': .8, '28': .7}
-SWARM = {'24b': dict(t0=0, press=0), '25': dict(t0=6), '26': dict(t0=16, form=(.3, 4.6)), '28': dict(t0=40, stars=1)}
+SWARM = {'24b': dict(t0=0, press=0), '25': dict(t0=6), '26': dict(t0=16, form=(-.5, 4.3)), '28': dict(t0=40, stars=1)}
 OLD = {'01', '02', '30a', '30b'}
 ss = lambda a, b, x: (lambda k: k * k * (3 - 2 * k))(np.clip((x - a) / (b - a), 0, 1))
 # ---------------------------------------------------------------- reading
@@ -69,13 +69,13 @@ def frame(id, f):
 def mblur(C, v, z, shutter=.5, n=9):
     sp = np.hypot(v[..., 0], v[..., 1]); q_ = np.percentile(sp, 99.5)
     if q_ < 1.2: return C
-    n = int(np.clip(q_ * shutter * 1.1, 9, 33)) | 1
+    n = int(np.clip(np.percentile(sp, 99.95) * shutter * .9, 9, 41)) | 1; jit = (np.random.default_rng(int(abs(C[0, 0].sum()) * 1e6) % 9999).random(z.shape, F32) - .5) / (n - 1)
     big = cv2.dilate(sp, np.ones((9, 9), np.uint8)); big = cv2.dilate(big, np.ones((9, 9), np.uint8)); r = 9; s = 4; h, w = z.shape; sm = cv2.resize(v, (w // s, h // s), interpolation=cv2.INTER_NEAREST); ms = np.hypot(sm[..., 0], sm[..., 1]); best = ms.copy(); bv = sm.copy()
     for dy in range(-4, 5, 2):
         for dx in range(-4, 5, 2): q = np.roll(ms, (dy, dx), (0, 1)); m = q > best; best[m] = q[m]; bv[m] = np.roll(sm, (dy, dx), (0, 1))[m]
     vd = cv2.GaussianBlur(cv2.resize(bv, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 3); md = np.hypot(vd[..., 0], vd[..., 1]) + 1e-3; acc = C * 1e-1; ws = np.full(z.shape, 1e-1, F32)
     for k in np.linspace(-.5, .5, n):
-        o = vd * shutter * k; D = warp(C, o[..., 0], o[..., 1]); zs = warp(z, o[..., 0], o[..., 1], cv2.INTER_NEAREST); vs = warp(sp, o[..., 0], o[..., 1]); reach = abs(k) * shutter * md; front = (zs < z * 1.03 + .02); w_ = np.where(front, np.clip(vs * shutter * .5 - reach + 1, 0, 1), np.clip(sp * shutter * .5 - reach + 1, 0, 1)); acc += D * w_[..., None]; ws += w_
+        kk = k + jit; o = vd * shutter * kk[..., None]; D = warp(C, o[..., 0], o[..., 1]); zs = warp(z, o[..., 0], o[..., 1], cv2.INTER_NEAREST); vs = warp(sp, o[..., 0], o[..., 1]); reach = np.abs(kk) * shutter * md; front = (zs < z * 1.03 + .02); w_ = np.where(front, np.clip(vs * shutter * .5 - reach + 1, 0, 1), np.clip(sp * shutter * .5 - reach + 1, 0, 1)); acc += D * w_[..., None]; ws += w_
     return acc / ws[..., None]
 # ---------------------------------------------------------------- haze + swarm
 def camera(id, f, h, w): c, _ = cam(id); r = c[f - 1]; M = r[:16].reshape(4, 4); return M, r[16] / 36 * w
@@ -106,7 +106,10 @@ def lights(id, f, C, z, expo):
         R = P.copy(); R[:, 2] = -84 - P[:, 2]; px, py, zc = proj(R); e = e * 2.4
         for j in range(0, 14, 2): put(px + J[:, j, 0] * (1.5 + fl * .0035), py + (J[:, j, 1] * .55 - .45 + .25 * np.sin(tt * 2.1 + PH[:, j])) * fl * (.15 if id == '28' else .06), zc, e / 7 * (.6 + .6 * np.sin(tt * 5 + PH[:, j + 1])), col, True)
     if id in ('25', '26'):          # broad glitter path: waves mirror the swarm towards the viewer
-        rr = np.random.default_rng(int(t * 8)); cx = P.mean(0); c_ = cx @ Mi[:3, :3].T + Mi[:3, 3]; X0 = w / 2 + fl * c_[0] / max(1, -c_[2]); far = np.array([cx[0], 9000., -42.]) @ Mi[:3, :3].T + Mi[:3, 3]; yh = h / 2 - fl * far[1] / max(1, -far[2]); m_ = 2600; u = rr.random(m_) ** 1.25; Y = yh + 1 + u * (h - yh); Xs = X0 + rr.normal(size=m_) * w * (.045 + .07 * u); amt = B.mean() * min(1, max(0, (cx[2] + 5) / 40)); put(Xs, Y, np.full(m_, 1.), np.full(m_, 1.5 * amt * G) * (1 - .55 * u) * rr.random(m_) ** 2 * 2.2, np.tile(warm, (m_, 1)), True)
+        cx = P.mean(0); fm_ = float(ss(*s['form'], t)) if 'form' in s else 0; c_ = cx @ Mi[:3, :3].T + Mi[:3, 3]; X0 = w / 2 + fl * c_[0] / max(1, -c_[2]); far = np.array([cx[0], 9000., -42.]) @ Mi[:3, :3].T + Mi[:3, 3]; yh = h / 2 - fl * far[1] / max(1, -far[2]); m_ = 1500; amt = B.mean() * min(1, max(0, (cx[2] + 5) / 40)); tq = t * 2.2; sc = h / 720
+        for g_ in (0, 1, 2):       # three generations of glints fade in and out against each other
+            ph = tq + g_ / 3; rr = np.random.default_rng(int(ph) * 3 + g_); fade = math.sin(math.pi * (ph % 1)) ** 2; u = rr.random(m_) ** 1.25; Y = yh + 1 + u * (h - yh); Xs = X0 + rr.normal(size=m_) * w * (.050 + .06 * u) * (1 - .45 * fm_); e_ = 1.5 * amt * G * fade * (1 - .55 * u) * rr.random(m_) ** 2 * (1 + .5 * fm_); ln = (1.2 + 5 * u) * sc
+            for q in np.linspace(-1, 1, 7): put(Xs + rr.normal(size=m_) * .25, Y + q * ln, np.full(m_, 1.), e_ * .30 * (1 - .8 * q * q), np.tile(warm, (m_, 1)), True)
     a = add.reshape(h, w, 3); a = a / (1 + .05 * G ** -1 * a.max(-1, keepdims=True)); core = cv2.GaussianBlur(a, (0, 0), .75) * 2.8; glow = cv2.GaussianBlur(a, (0, 0), 3.2) * 3.4 + cv2.GaussianBlur(a, (0, 0), 14) * 5; glow = glow / (1 + .22 / G * glow.max(-1, keepdims=True)); return C + core + glow * .8
 # ---------------------------------------------------------------- picture finishing
 def bloom(C, amt=.055):
