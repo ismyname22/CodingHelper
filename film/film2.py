@@ -48,6 +48,11 @@ def desk(st, m, x=.45, z=1.14, lens=27, aim=(0, 0, -.08), t=.5, d=(0, 0, 0), y=-
     f = face(m, t); g = face(m, st.dur - .2); st.cam([(0, (x, y, z), tuple(f + V(aim)), lens), (st.dur, (x + d[0], y + d[1], z + d[2]), tuple(f.lerp(g, .5) + V(aim)), lens * 1.05)], fstop=3.2, focus=lambda t: tuple(face(m, t)))
 def screwdriver():
     kit.mats(); return kit.part('Driver', lambda r: (r.limb((0, 0, 0), (0, 0, .085), [(0, .010), (.1, .0135), (.85, .0135), (1, .009)], kit.M['orange'], '', 16), r.limb((0, 0, -.085), (0, 0, .002), [(0, .0022), (.9, .0030), (1, .0030)], kit.M['steel'], '', 10)), kit.empty('Drv'))
+PIX = bool(os.environ.get('PIX'))
+def cosy(st, lamp=1.0):
+    """feature-animation version: evening lamp light in a warm, lived-in room, a little blue from the window"""
+    import pixset; pixset.cosy26(); st.mon.data.energy = .35; st.expo = .55; st.rimset = (1, .62, .34); st.warm = 1
+    for l, t, e, z, c in (((-.9, -2.0, 2.2), (.7, -.7, 1.1), 11, 1.3, (1, .70, .42)), ((1.5, -2.2, 2.1), (.6, -.8, 1.1), 5, .9, (1, .60, .32)), ((-1.5, -.5, 1.9), (.7, -.9, 1.1), 3.0, .8, (.45, .60, 1))): a = st.area(l, t, e * lamp ** .5, z, c); a.visible_glossy = False
 def pinwall(st):
     """sketches, photos and notes on the wall behind him"""
     import random; from robot import simple; R = random.Random(4); mk = lambda n, c: simple('Pin' + n, color=c, rough=.9)
@@ -56,7 +61,10 @@ def pinwall(st):
     for i, (y, z, w, h, c) in enumerate(((-.34, .14, .20, .27, 'p'), (-.08, .12, .24, .17, 'b'), (.22, .15, .21, .28, 'p'), (-.32, -.18, .16, .16, 'y'), (-.06, -.14, .20, .27, 'p'), (.18, -.17, .12, .12, 'o'), (.36, -.12, .13, .18, 'b'))):
         a = R.uniform(-5, 5); bx((1.674, -1.48 + y, 1.52 + z), (.004, w, h), mk(c, dict(p=(.62, .60, .54), b=(.06, .13, .26), y=(.75, .56, .12), o=(.75, .26, .06))[c]), a)
         if c != 'o': [bx((1.670, -1.48 + y + R.uniform(-.02, .02), 1.52 + z + h * q), (.002, w * R.uniform(.35, .75), .008), mk('ink' if c != 'b' else 'chalk', (.05, .06, .10) if c != 'b' else (.6, .7, .8)), a + R.choice((0, 0, 35, -35))) for q in (-.28, -.08, .12, .30)]
-def warm26(st, lamp=1.0): pinwall(st); looks.room26(st, lamp, .20); st.expo = .80; g = st.spot((.30, -.95, 1.55), (1.69, -1.35, 1.35), 30 * lamp ** .5, 62, (1, .60, .30), .10, 1.0); g.visible_glossy = False; st.rimset = (.36, .58, 1); st.warm = 1; a = st.area((-1.6, -2.2, 2.3), (.4, -.6, 1.0), 5.0 * lamp ** .5, 1.6, (.26, .42, 1)); a.visible_glossy = False; n = next(n for n in bpy.data.materials['NightWin'].node_tree.nodes if 'Emission Strength' in n.inputs or n.type == 'EMISSION'); (n.inputs['Emission Strength'] if 'Emission Strength' in n.inputs else n.inputs['Strength']).default_value = .28
+def warm26(st, lamp=1.0):
+    pinwall(st); looks.room26(st, lamp, .20 if not PIX else .75)
+    if PIX: return cosy(st, lamp)
+    st.expo = .80; g = st.spot((.30, -.95, 1.55), (1.69, -1.35, 1.35), 30 * lamp ** .5, 62, (1, .60, .30), .10, 1.0); g.visible_glossy = False; st.rimset = (.36, .58, 1); st.warm = 1; a = st.area((-1.6, -2.2, 2.3), (.4, -.6, 1.0), 5.0 * lamp ** .5, 1.6, (.26, .42, 1)); a.visible_glossy = False; n = next(n for n in bpy.data.materials['NightWin'].node_tree.nodes if 'Emission Strength' in n.inputs or n.type == 'EMISSION'); (n.inputs['Emission Strength'] if 'Emission Strength' in n.inputs else n.inputs['Strength']).default_value = .28
 PX, PY, PZ = .90, -.42, .757
 def drive_proto(p, dur, arm=None, wave=None, head=None, face_=None, lean=None):
     """arm(t) degrees, wave(t) degrees, head(t) (yaw, tilt), face_(t) -> (eyes, mouth), lean(t) rotation of the whole robot in degrees"""
