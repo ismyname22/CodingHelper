@@ -20,7 +20,7 @@ def load(id, f):
     with OpenEXR.File(f'{FR}/{id}/{f:04d}.exr', separate_channels=True) as e: ch = {k: np.nan_to_num(v.pixels.astype(F32), posinf=0, neginf=0) for p in e.parts if 'Noisy' not in p.name() for k, v in p.channels.items()}
     g = lambda *s: next(v for k, v in ch.items() if any(k.endswith(q) for q in s)); C = np.stack([g('Combined.' + c) for c in 'RGB'], -1); h, w = C.shape[:2]
     v = np.stack([g('Vector.X'), g('Vector.Y'), g('Vector.Z'), g('Vector.W')], -1); v[np.abs(v).max(-1) > w * .16] = 0; v[..., [1, 3]] *= -1        # image y points down
-    return np.clip(C, 0, 200), v, g('Depth.Z', 'Depth.V')
+    z = g('Depth.Z', 'Depth.V'); return np.clip(C, 0, 200), v, np.where((z > 5.9e4) | (z <= 0), 1e10, z).astype(F32)       # sky: packed files clip it at 6e4
 @functools.lru_cache(2)
 def frames(id): return sorted(int(os.path.basename(p)[:4]) for p in glob.glob(f'{FR}/{id}/[0-9]*.exr') if '.tmp.' not in p)
 @functools.lru_cache(4)
