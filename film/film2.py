@@ -121,7 +121,7 @@ def tumble(id, dur, side, rz, camk, t=1.3, wave=9):
 tumble('03a', 2.6, 1, 14, ((.62, -1.30, 1.10), (.98, -.40, .93), 48), .95); tumble('03b', 2.4, -1, -12, ((1.36, -1.22, .98), (.84, -.40, .93), 46), .8, 13)
 @shot('03c', lambda: D('y4') + 2.4, 1)
 def f03c(st):
-    warm26(st); piv, p = pivot(st, rz=-4); nonote(p); m = st.cast('Young'); ystand(m, .92, -1.0, lean=[(0, 20), (1.6, 12)], look=(PX, PY, .98), tilt=[(0, -6), (1.5, 8)]); a = lifted(st, m, p, .35, 1.2, 50); say(st, m, 'y4', .8); m.expr(smile=[(0, .2), (1, .9)], browUp=[(.4, 0), (1, .9), (2.5, .4)]); st.bake(); animate(piv, 'rotation_euler', 1, lambda t: math.radians(a(t)), st.dur); drive_proto(p, st.dur, face_=lambda t: (1, 0)); keylight(st, m, 5, -40, dist=.7, size=.5); cue(st, 'set', 1.2); desk(st, m, 1.52, 1.18, 22, (-.02, 0, -.12), 1.0, (-.04, 0, 0))
+    warm26(st, .45); piv, p = pivot(st, rz=-4); nonote(p); m = st.cast('Young'); ystand(m, .92, -1.0, lean=[(0, 20), (1.6, 12)], look=(PX, PY, .98), tilt=[(0, -6), (1.5, 8)]); a = lifted(st, m, p, .35, 1.2, 50); say(st, m, 'y4', .8); m.expr(smile=[(0, .2), (1, .9)], browUp=[(.4, 0), (1, .9), (2.5, .4)]); st.bake(); animate(piv, 'rotation_euler', 1, lambda t: math.radians(a(t)), st.dur); drive_proto(p, st.dur, face_=lambda t: (1, 0)); keylight(st, m, 5, -40, dist=.7, size=.5); cue(st, 'set', 1.2); desk(st, m, 1.52, 1.18, 22, (-.02, 0, -.12), 1.0, (-.04, 0, 0))
 @shot('04a', lambda: D('y5') + 7.4)
 def f04a(st):
     """the mail. first hope, then not"""
@@ -134,7 +134,7 @@ def f04b(st):
 @shot('05a', lambda: D('y6') + 5.0)
 def f05a(st):
     warm26(st, .8); p = proto_at(st, (PX, PY, PZ), -8); m = st.cast('Young'); note = p['ProtoNote']; T0 = 1.9; ystand(m, 1.10, -1.06, look=(PX, PY - .05, .86), lean=[(0, 10), (1.5, 18), (3.2, 18), (4.5, 12)]); np_ = V((PX - .02, PY - .0635, PZ + .075)); R_ = lambda t: tuple(np_ + V((.105, -.115 - .16 * (1 - ease((t - .6) / 1.2)), .012 + .10 * (1 - ease((t - .6) / 1.2)))))
-    m.hands('r', [(t, R_(t), (-.72, .72, -.05), (-.55, -.4, -.6)) for t in np.arange(0, 2.7, .1)] + [(3.3, (PX + .26, PY - .34, 1.0), (-.4, .8, 0), (-.8, 0, -.4)), (4.4, (PX + .22, PY - .05, 1.10), (-.8, .4, .05), (0, 0, -1))], curl=[(0, .35), (2.6, .35), (3.2, .15)], point=[(2.2, 0), (2.5, .6), (3.0, 0)]); say(st, m, 'y6', 3.6); st.bake(); W = m.world['hand_r']; b = note.location.copy(); f0 = W[int(T0 * 24)][0]
+    m.hands('r', [(t, R_(t), (-.72, .72, -.05), (-.55, -.4, -.6)) for t in np.arange(0, 2.7, .1)] + [(3.3, (PX + .26, PY - .34, 1.0), (-.4, .8, 0), (-.8, 0, -.4)), (4.1, (PX + .17, PY - .10, 1.145), (-.85, .4, -.05), (0, 0, -1)), (4.5, (PX + .155, PY - .085, 1.118), (-.85, .4, -.05), (0, 0, -1)), (4.9, (PX + .155, PY - .085, 1.140), (-.85, .4, -.05), (0, 0, -1)), (5.2, (PX + .155, PY - .085, 1.118), (-.85, .4, -.05), (0, 0, -1))], curl=[(0, .35), (2.6, .35), (3.2, .15)], point=[(2.2, 0), (2.5, .6), (3.0, 0)]); say(st, m, 'y6', 3.6); st.bake(); W = m.world['hand_r']; b = note.location.copy(); f0 = W[int(T0 * 24)][0]
     animate(note, 'location', None, lambda t: tuple(b + (rot('Z', 8) @ (W[min(len(W) - 1, int(round(t * 24)))][0] - f0) if t < T0 else V((0, 0, 0)))), st.dur); drive_proto(p, st.dur, head=lambda t: (10 * ease((t - 2.6) / .6), 9 * ease((t - 2.4) / .6)), face_=lambda t: (1, 0)); cue(st, 'paper', T0); st.cam([(0, (.62, -1.14, 1.00), (.93, -.42, .915), 40), (st.dur, (.56, -1.20, 1.04), (.96, -.44, .945), 38)], fstop=2.4, focus=[(0, (PX, PY - .07, .85)), (2.4, (PX, PY - .07, .88))])
 @shot('05b', 5.4)
 def f05b(st):
