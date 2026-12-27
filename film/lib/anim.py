@@ -253,7 +253,7 @@ class Actor:
         for q, sg, off in (('l', 1, 0), ('r', -1, 1)):
             # foot q lands on step k where k%2==off ; half stance each
             def plant(k):
-                k = max(0, min(n, k)); d = L * k / n; c = st['at'](d); dv = st['dirn'](d); r = np.array([-dv[1], dv[0]]); 
+                d = 0 if k <= 0 else L if k >= n else L * (k + .5) / n; c = st['at'](d); dv = st['dirn'](d); r = np.array([-dv[1], dv[0]]); 
                 r = -r if False else r
                 y = math.degrees(math.atan2(dv[0], -dv[1])); lat = V((1, 0, 0)); lat = rot('Z', y) @ lat; return V((c[0], c[1], 0)) + lat * sg * s.hw * .62, y
             k = math.floor(ph); fr = ph - k
