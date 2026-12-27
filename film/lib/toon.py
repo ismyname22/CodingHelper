@@ -26,7 +26,7 @@ def sculpt(f, lo, hi, h):
         S = np.stack([np.bincount(E[:, 0], v[E[:, 1], k], len(v)) for k in range(3)], 1) / n[:, None] - v; nn = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6); v = v + .6 * (S - nn * (S * nn).sum(1, keepdims=True)) + .12 * nn * (S * nn).sum(1, keepdims=True)
     return v, t
 # ------------------------------------------------------------------ head
-EY, EX, EZ, ER = -.100, .058, 1.640, .0485; IRIS = 1.0; MW = .037
+EY, EX, EZ, ER = -.100, .058, 1.640, .0485; IRIS = 1.0; MW = .037; ARM = (.049, .051, .052, .057, .036)
 def skull(P):
     x = P.copy(); x[..., 0] = np.sqrt(x[..., 0] ** 2 + 1e-6)
     d = su(ell(P, (0, .014, 1.690), (.148, .162, .150)), ell(P, (0, -.012, 1.548), (.124, .126, .112)), .09); d = su(d, ell(x, (.066, -.088, 1.572), (.046, .040, .040)), .05); d = su(d, ell(x, (.050, -.112, 1.702), (.052, .026, .018)), .045)
@@ -168,7 +168,7 @@ def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair_=
     for s, q in (('l', 1), ('r', -1)):
         lj = lambda b: J[f'{b}_{s}']
         def arm_(P):
-            a, e, w = (np.array(lj(b)[0]) for b in ('upperarm', 'lowerarm', 'hand')); a = a + (e - a) * .56; d = su(cap(P, a, e, .049, .051), cap(P, e, e + (w - e) * .32, .052, .057), .03); d = su(d, cap(P, e + (w - e) * .32, w, .057, .036), .02); dr = (w - e) / np.linalg.norm(w - e); side = A3(0, 1, 0); side = side - dr * (side @ dr); side /= np.linalg.norm(side); n = np.cross(dr, side)
+            a, e, w = (np.array(lj(b)[0]) for b in ('upperarm', 'lowerarm', 'hand')); a = a + (e - a) * .56; d = su(cap(P, a, e, ARM[0], ARM[1]), cap(P, e, e + (w - e) * .32, ARM[2], ARM[3]), .03); d = su(d, cap(P, e + (w - e) * .32, w, ARM[3], ARM[4]), .02); dr = (w - e) / np.linalg.norm(w - e); side = A3(0, 1, 0); side = side - dr * (side @ dr); side /= np.linalg.norm(side); n = np.cross(dr, side)
             pc = w + dr * .055; R = np.stack([dr, side, n], 1); d = su(d, rbox(P, pc, (.053, .049, .024), .022, R), .024)
             for nm, r in (('index', .0172), ('middle', .0176), ('ring', .0164)):
                 f = None

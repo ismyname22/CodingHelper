@@ -69,7 +69,7 @@ def kidhair(name, ao, mat, per=58, seed=5):
         for li in range(170):           # corkscrew curls of the bunch
             a0 = rng.uniform(0, 6.28); ro = rng.random() ** .5; L = rng.uniform(.115, .185); u = np.linspace(0, 1, K); dr = A3(q * (.55 + .25 * math.cos(a0) * ro), .75 * math.sin(a0) * ro - .10, 0); ax = tie + A3(q * .006, 0, 0) + dr * (.105 * np.sin(np.pi * np.minimum(u * .78, .5)) * (1 - .22 * u ** 2))[:, None] + A3(0, 0, -1) * (L * u ** 1.15 - .016 * np.sin(np.pi * np.minimum(1, u * 2.2)))[:, None]; ax += A3(math.cos(a0), math.sin(a0), 0) * (.017 * ro * np.sin(np.pi * np.clip(u, .0, .9)))[:, None]; tn = rng.uniform(2.4, 3.6) * 6.28; rh = rng.uniform(.0085, .0150) * np.minimum(1, u * 5) * (1 - .25 * u); ph = rng.uniform(0, 6.28); sg = rng.choice((1, -1)); base = ax + np.stack([np.cos(u * tn * sg + ph) * rh, np.sin(u * tn * sg + ph) * rh, 0 * u], 1); m = per // 2 + 8; jt = rng.normal(0, .0021, (m, 1, 3)) * (.7 + .9 * u)[None, :, None]; out.append(base[None] + jt)
         fl = 420; d = unit(rng.normal(0, 1, (fl, 3)) * A3(.8, .8, .5) + A3(q * .5, -.1, .75)); p = onhead(d, np.full(fl, .008)); dd = unit(rng.normal(0, .6, (fl, 3)) + d * .7 + A3(q * .5, 0, -.2)); u = np.linspace(0, 1, K); ph = rng.uniform(0, 6.28, (fl, 1)); cc = np.stack([np.cos(ph + u * 9), np.sin(ph + u * 9), np.sin(ph * 2 + u * 7)], -1) * (.0035 * u)[None, :, None]; fr.append(p[:, None] + dd[:, None] * (rng.uniform(.012, .034, (fl, 1)) * u)[..., None] + cc)
-    S = np.concatenate(out + fr); bad = ((S[..., 1] < -.085) & (np.abs(S[..., 0]) < .118) & (S[..., 2] < 1.752 - 1.9 * S[..., 0] ** 2) & (S[..., 2] > 1.56)).any(1); S = S[~bad]; return curves(name + 'Hair', S, np.interp(np.linspace(0, 1, K), [0, .8, 1], [.00048, .00042, .00012]), mat, ao)
+    S = np.concatenate(out + fr); hz = 1.575 + .215 * ss(.0, -.12, S[..., 1]) - .030 * ss(.02, .12, np.abs(S[..., 0])) * ss(-.02, -.12, S[..., 1]); bad = ((S[..., 1] < .0) & (np.abs(S[..., 0]) < .152) & (S[..., 2] < hz - .012) & (S[..., 2] > 1.54)).any(1); S = S[~bad]; return curves(name + 'Hair', S, np.interp(np.linspace(0, 1, K), [0, .8, 1], [.00048, .00042, .00012]), mat, ao)
 # ------------------------------------------------------------------ materials
 def weave(m, scale=2000., strength=.45, fuzz=.35):
     """knitted cloth: two crossing waves plus uneven yarn; stays on the surface"""
@@ -95,9 +95,10 @@ def cornea(name, ao, s, q):
     o = new_mesh(f'{name}Cornea{s}', V, F, m); T.rigid(o, ao, f'eye_{s}'); o.visible_shadow = False; return o
 def build(name='Man', child=False, **k):
     """the figure of toon.build with new head shapes, strands and cloth"""
-    keep = {n: getattr(T, n) for n in ('IRIS', 'MW', 'EX', 'EY', 'EZ', 'ER', 'skull', 'face', 'kface', 'hair')}
+    keep = {n: getattr(T, n) for n in ('ARM', 'IRIS', 'MW', 'EX', 'EY', 'EZ', 'ER', 'skull', 'face', 'kface', 'hair')}
     if child: T.EX, T.EY, T.EZ, T.ER = .061, -.098, 1.640, .0500; T.skull = k_skull; T.kface = k_face; T.hair = lambda P: smax(k_skull(P) - .0045, -(P[..., 2] - (1.575 + .215 * ss(.0, -.12, P[..., 1]) - .030 * ss(.02, .12, np.abs(P[..., 0])) * ss(-.02, -.12, P[..., 1]))), .012)
     else: T.EX, T.EY, T.EZ, T.ER = .054, -.114, 1.650, .0430; T.skull = m_skull; T.face = m_face
+    T.ARM = (.044, .040, .040, .041, .029) if child else (.050, .045, .044, .047, .032)
     T.IRIS, T.MW = (1.22, .045) if child else (1.10, .046)
     try:
         shr = T.shrink; T.shrink = lambda *a: None; ao = T.build(name, child=child, beard_on=False, **k); f = k_face if child else m_face; hm = hairmat(name + 'Strand', .80 if child else .84, .42)
@@ -105,12 +106,17 @@ def build(name='Man', child=False, **k):
         for s, q in (('l', 1), ('r', -1)): cornea(name, ao, s, q)
         if child: kidhair(name, ao, hm); brows(name, ao, f, hm, 900, .55, 1.716)
         else: v, t = sculpt(f, (-.20, -.24, 1.40), (.20, .06, 1.70), .005); beard(name, ao, f, v, t, hm); brows(name, ao, f, hm, 2000, 1.15, 1.716)
+        headweights(name, k_skull if child else m_skull)
         for n, sc in ((name + 'Shirt', 2000.), (name + 'Jeans', 2400.), (name + 'Rib', 2000.)):
             if n in bpy.data.materials: weave(bpy.data.materials[n], sc)
         if not bpy.data.materials['ToonSkin'].get('pix'): skin2(bpy.data.materials['ToonSkin']); lb = bpy.data.materials['ToonLid'].node_tree.nodes['Principled BSDF']; lb.inputs['Subsurface Weight'].default_value = .5; lb.inputs['Subsurface Scale'].default_value = .012; bpy.data.materials['ToonSkin']['pix'] = 1
         if child: shr(name, ao); squeeze(name, ao)
     finally: [setattr(T, n, v) for n, v in keep.items()]; T.shrink = shr
     return ao
+def headweights(name, sk):
+    """the whole skull and jaw turn with the head bone (the strands do too); only the neck column bends"""
+    o = bpy.data.objects[name + 'Head']; n = len(o.data.vertices); v = np.empty(n * 3); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); inside = ss(.030, .010, sk(v)); wt = np.maximum(inside, ss(1.40, 1.49, v[:, 2])); wt = np.round(wt, 2); H, K = o.vertex_groups['head'], o.vertex_groups['neck_01']
+    for q in np.unique(wt): i = np.where(wt == q)[0].tolist(); H.add(i, float(q), 'REPLACE'); K.add(i, float(1 - q), 'REPLACE')
 def squeeze(name, ao):
     """same child proportions for the strands (they are given in grown-up coordinates)"""
     for o in bpy.data.objects:
