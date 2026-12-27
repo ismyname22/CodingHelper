@@ -167,6 +167,15 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
         a, b = jz(f'upperarm_{s}'), jz(f'lowerarm_{s}'); d = b - a; return (Vector(v[i]) - a).dot(d) / d.length_squared
     neckz = jz('neck_01').z; hipz = jz('thigh_l').z
     nk = W[:, [bones.index('neck_01'), bones.index('head')]].sum(1)
+    # --- neckline: one clean plane for shirt collar and hidden skin
+    tq = [f for f, g in zip(faces, grp) if g == 'helper-tights']
+    def torso_(i): return hipz - .10 < v[i, 2] and nk[i] < .55 and all(armw[s][i] <= .5 for s in 'lr')
+    ec = {}
+    for f in tq:
+        if all(torso_(i) or any(armw[s][i] > .5 for s in 'lr') for i in f):
+            for a, b in zip(f, f[1:] + f[:1]): ec[(min(a, b), max(a, b))] = ec.get((min(a, b), max(a, b)), 0) + 1
+    cq = np.array(sorted({i for e, c in ec.items() if c == 1 for i in e if v[i, 2] > neckz - .12 and abs(v[i, 0]) < .13})); NP = np.linalg.lstsq(np.c_[np.ones(len(cq)), v[cq, 1]], v[cq, 2], rcond=None)[0]; NP[0] += .004
+    print('neckline', len(cq), NP.round(3), 'fit', float(np.abs(v[cq, 2] - NP[0] - NP[1] * v[cq, 1]).max()))
     # --- skin object
     def hidden(i):
         d = dom[i]
@@ -174,7 +183,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
         for s in 'lr':
             if d in (f'lowerarm_{s}', f'hand_{s}') or any(d.startswith(x) and d.endswith('_' + s) for x in ('thumb','index','middle','ring','pinky')): return False
             if d == f'upperarm_{s}': return along(i, s) < .60
-        return nk[i] < .42
+        return v[i, 2] < NP[0] + NP[1] * v[i, 1] - .010
     bf = [f for f, g in zip(faces, grp) if g == 'body' and not all(hidden(i) for i in f)]
     used = sorted({i for f in bf for i in f}); mp = {i: k for k, i in enumerate(used)}
     skin = skin_material(name)
@@ -233,16 +242,37 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
     sv = push(sv, su, .008)
     # straighten collar + hems
     sv = smooth_border(sv, edges, 10)
+    cqs = set(cq.tolist())
     for i in border:
         for s in 'lr':
             if armw[s][i] > .5:
                 a_, b_ = np.array(jz(f'upperarm_{s}')), np.array(jz(f'lowerarm_{s}')); d_ = b_ - a_; sv[i] -= d_ * ((sv[i] - a_) @ d_ / (d_ @ d_) - CUT)
+        if i in cqs:
+            for _ in range(6):
+                sv[i, 2] = NP[0] + NP[1] * sv[i, 1]; q, n_, _, dist = bvh.find_nearest(Vector(sv[i])); n2 = np.array(n_) * [1, 1, 0]; n2 /= max(1e-6, np.linalg.norm(n2)); sv[i] = np.array(q) + n2 * .0065
+            sv[i, 2] = NP[0] + NP[1] * sv[i, 1]
         if v[i, 2] < hipz + .05: sv[i, 2] = hipz - .075 + .02 * abs(sv[i, 0]) / .2
     # drape: below the chest the front falls vertically instead of tucking under
     chest_front = min(sv[i, 1] for i in su if abs(v[i, 0]) < .12)
     m2 = {i: k for k, i in enumerate(su)}
     shirt = new_mesh(name + 'Shirt', sv[su], [[m2[i] for i in f] for f in sf_], fabric_material(name + 'ShirtM', shirt_col, 1.0))
     bind(shirt, W[su], None, subsurf=2, solid=.004); out['shirt'] = shirt
+    # ribbed collar band
+    nb_ = {}
+    for (a, b), c in edges.items():
+        if c == 1 and a in cqs and b in cqs: nb_.setdefault(a, []).append(b); nb_.setdefault(b, []).append(a)
+    loop = [next(iter(nb_))]; prev = None
+    while True:
+        nx = [q for q in nb_[loop[-1]] if q != prev]
+        if not nx or nx[0] == loop[0]: break
+        prev = loop[-1]; loop.append(nx[0])
+        if len(loop) > 400: break
+    print('collar loop', len(loop), 'of', len(cqs)); LP = sv[loop]; cen = LP.mean(0); K = 8; cv = []; cw = []
+    for p, i in zip(LP, loop):
+        o_ = (p - cen) * [1, 1, 0]; o_ /= np.linalg.norm(o_)
+        for k in range(K): t_ = 2 * np.pi * k / K; cv.append(p + o_ * (.0008 + .0034 * np.cos(t_)) + np.array([0, 0, 1]) * (.0085 * np.sin(t_) - .003)); cw.append(W[i])
+    n_l = len(loop); cf = [[a * K + k, a * K + (k + 1) % K, ((a + 1) % n_l) * K + (k + 1) % K, ((a + 1) % n_l) * K + k] for a in range(n_l) for k in range(K)]
+    co_ = new_mesh(name + 'Collar', np.array(cv), cf, fabric_material(name + 'CollarM', tuple(1.25 * c for c in shirt_col), .15)); bind(co_, np.array(cw), None, subsurf=1)
     wr = bpy.data.textures.new(name + 'wr', 'CLOUDS'); wr.noise_scale = .16; wr.noise_depth = 2
     d = shirt.modifiers.new('wr', 'DISPLACE'); d.texture = wr; d.strength = .016; d.mid_level = .5; d.texture_coords = 'LOCAL'
     # pants
@@ -345,7 +375,7 @@ def hair_all(out, name, v, W, faces, grp, keys, dom, eyec, bones, bind, rnd, bea
     def scalp(p):
         cy = mouth[1] + .10; hz = ez + .035
         side = sst(.052, .064, np.abs(p[:, 0])); back = sst(cy + .0, cy + .05, p[:, 1])
-        d = np.maximum(side * sst(mouth[1] + .062, mouth[1] + .078, p[:, 1]), back)
+        d = np.maximum(side * sst(mouth[1] + .058, mouth[1] + .112, p[:, 1]), back)
         return d * (1 - sst(hz + .018, hz + .045, p[:, 2])) * sst(mouth[2] - .005, mouth[2] + .02, p[:, 2] + .02 * 0)
     m = ((cen[:, 1] > mouth[1] + .055) & (cen[:, 2] > mouth[2] - .02) & (cen[:, 2] < ez + .09)).astype(float)
     fi, ba, pt = sample(14000, m); dn = scalp(pt)
@@ -411,15 +441,15 @@ def skin_masks(ob, p, W, bones, eyec, n, beard, dom):
     x, y, z = np.abs(p[:, 0]), p[:, 1], p[:, 2]
     lip = np.sqrt((x / .0265) ** 2 + (np.where(z > mc[2], (z - mc[2]) / .0085, (z - mc[2]) / .0105)) ** 2)
     lipmask = (1 - sst(.75, 1.05, lip)) * head * (y < mc[1] + .02)
-    red += .8 * np.exp(-((x) / .016) ** 2 - ((z - mc[2] - .036) / .016) ** 2) * (y < mc[1] + .01)     # nose
-    red += .55 * np.exp(-((x - .042) / .02) ** 2 - ((z - mc[2] - .034) / .02) ** 2)                  # cheeks
-    red += .9 * sst(.074, .084, x) * head * (np.abs(z - ez + .02) < .05)                                  # ears
+    red += .38 * np.exp(-((x) / .016) ** 2 - ((z - mc[2] - .036) / .016) ** 2) * (y < mc[1] + .01)     # nose
+    red += .34 * np.exp(-((x - .042) / .02) ** 2 - ((z - mc[2] - .034) / .02) ** 2)                  # cheeks
+    red += .55 * sst(.074, .084, x) * head * (np.abs(z - ez + .02) < .05)                                  # ears
     red += .35 * np.exp(-((x - .031) / .014) ** 2 - ((z - ez) / .010) ** 2) * head                        # eye sockets
-    hand = np.isin(dom, [b for b in bones if b.split('_')[0] in ('thumb','index','middle','ring','pinky')]); red += .45 * hand
+    hand = np.isin(dom, [b for b in bones if b.split('_')[0] in ('thumb','index','middle','ring','pinky')]); red += .20 * hand
     if beard: bd = beard_density(p, eyec, mc, None, None) * (np.isin(dom, ['head', 'neck_01'])) * (y < mc[1] + .10) * (z < ez) * .8
     cy = mc[1] + .10
-    side = sst(.052, .064, x) * sst(mc[1] + .062, mc[1] + .078, y); back = sst(cy, cy + .05, y)
-    sc = np.maximum(side, back) * (1 - sst(ez + .05, ez + .085, z)) * sst(mc[2] - .005, mc[2] + .02, z) * head * (x < .079) * .55
+    side = sst(.046, .070, x) * sst(mc[1] + .050, mc[1] + .118, y); back = sst(cy, cy + .05, y)
+    sc = np.maximum(side, back) * (1 - sst(ez + .05, ez + .085, z)) * sst(mc[2] - .005, mc[2] + .02, z) * head * (1 - sst(.074, .084, x)) * .36
     for nme, a in (('lip', lipmask), ('red', red), ('beard', np.maximum(bd, sc))):
         ob.data.attributes.new(nme, 'FLOAT', 'POINT').data.foreach_set('value', a)
 MOUTH = [None]
@@ -443,7 +473,7 @@ def skin_material(name):
     c = mix(link_attr(nt, 'beard').outputs['Fac'], c, (.13, .085, .068))
     c = mix(link_attr(nt, 'lip').outputs['Fac'], c, (.47, .22, .18))
     L(c, b.inputs['Base Color'])
-    setp(b, rough=.46, sss=.16, spec=.42); b.inputs['Subsurface Radius'].default_value = (1, .32, .16); b.inputs['Subsurface Scale'].default_value = .012
+    setp(b, rough=.47, sss=.12, spec=.42); b.inputs['Subsurface Radius'].default_value = (1, .32, .16); b.inputs['Subsurface Scale'].default_value = .0065
     vo = N('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 900; L(at.outputs['Vector'], vo.inputs['Vector'])
     n3 = N('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 160; n3.inputs['Detail'].default_value = 3; L(at.outputs['Vector'], n3.inputs['Vector'])
     ad = N('ShaderNodeMath'); ad.operation = 'ADD'; L(vo.outputs[0], ad.inputs[0]); L(n3.outputs[0], ad.inputs[1])
@@ -452,14 +482,10 @@ def skin_material(name):
 
 def fabric_material(name, col, wr):
     m, nt, b = nodes(name); L = nt.links.new; N = nt.nodes.new
-    setp(b, color=col, rough=.88, sheen=.12, sheen_r=.5, spec=.2)
-    tc = N('ShaderNodeTexCoord')
-    mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (9, 9, 3.2); mp.inputs['Rotation'].default_value = (.35, .5, .2); L(tc.outputs['Object'], mp.inputs[0])
-    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.6; n.inputs['Detail'].default_value = 3; n.inputs['Distortion'].default_value = 1.2; L(mp.outputs[0], n.inputs['Vector'])
-    w = N('ShaderNodeTexNoise'); w.inputs['Scale'].default_value = 700; L(tc.outputs['Object'], w.inputs['Vector'])
-    b1 = N('ShaderNodeBump'); b1.inputs['Strength'].default_value = .55 * wr; b1.inputs['Distance'].default_value = .02; L(n.outputs[0], b1.inputs['Height'])
-    b2 = N('ShaderNodeBump'); b2.inputs['Strength'].default_value = .25; b2.inputs['Distance'].default_value = .0006; L(w.outputs[0], b2.inputs['Height']); L(b1.outputs[0], b2.inputs['Normal'])
-    L(b2.outputs[0], b.inputs['Normal']); return m
+    setp(b, color=col, rough=.92, sheen=.05, sheen_r=.6, spec=.16); tc = N('ShaderNodeTexCoord')
+    mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (4.6, 2.2, 2.0); mp.inputs['Rotation'].default_value = (.25, .4, .2); L(tc.outputs['Generated'], mp.inputs[0])
+    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.5; n.inputs['Detail'].default_value = 1.2; n.inputs['Distortion'].default_value = .5; L(mp.outputs[0], n.inputs['Vector'])
+    b1 = N('ShaderNodeBump'); b1.inputs['Strength'].default_value = .65 * wr; b1.inputs['Distance'].default_value = .02; L(n.outputs[0], b1.inputs['Height']); L(b1.outputs[0], b.inputs['Normal']); return m
 
 def eye_mesh(r):
     import bmesh

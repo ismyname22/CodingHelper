@@ -272,7 +272,7 @@ if __name__ == '__main__':
     score(); print('score'); sfx(); print('sfx'); act = dialogue(); duck = 1 - .46 * smooth(act, .10, .45)[:, None]; dfx = 1 - .30 * smooth(act, .08, .3)[:, None]
     mus = bus['mus'] + reverb(bus['wet'], 2.6, .02, 180, 6500) * .55; fx = bus['fx'] + reverb(bus['fxw'], 1.7, .012, 150, 7000) * .5; vo = bus['vo'] + reverb(bus['vow'], .8, .008, 220, 6000)
     # section levels of the score
-    lv = np.interp(np.arange(len(mus)) / SR, [0, 19.5, 20, 30, 31, 60, 140, 150, 180, 181, 219, 230, 239.8, 240.2, 260, 262, 290, 291, 300], [.95, .95, 1.15, 1.1, 1, .95, 1.0, .82, .85, 1.1, 1.1, 1.1, 1.05, 1.12, 1.12, 1.05, 1.05, 1.0, 1.0]).astype(np.float32)[:, None]
+    lv = np.interp(np.arange(len(mus)) / SR, [0, 19.5, 20, 30, 31, 60, 140, 150, 180, 181, 219, 230, 239.8, 240.2, 260, 262, 290, 291, 300], [.95, .95, 1.15, 1.1, 1, .95, 1.0, .82, .85, 1.1, 1.1, 1.1, 1.0, .92, .95, 1.05, 1.05, 1.0, 1.0]).astype(np.float32)[:, None]
     mix = mus * .50 * lv * duck + fx * .85 * dfx + vo * 1.25; mix = mix[:N]; fade = np.ones(N, np.float32); f = int(.5 * SR); fade[-f:] = np.linspace(1, 0, f) ** 1.5; mix *= fade[:, None]
     pk = np.abs(mix).max(1); g = np.minimum(1, .84 / np.maximum(pk, 1e-6)); k = 240; gm = np.minimum.reduceat(g, np.arange(0, N, k)); gm = np.minimum(np.minimum(gm, np.r_[gm[1:], 1]), np.r_[1, gm[:-1]]); y = np.ones_like(gm); s = 1.
     for i, v in enumerate(gm): s = v if v < s else s + (v - s) * .05; y[i] = s

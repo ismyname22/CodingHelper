@@ -77,7 +77,12 @@ def camera(id, f, h, w): c, _ = cam(id); r = c[f - 1]; M = r[:16].reshape(4, 4);
 def horizon(id):
     f = frames(id)[len(frames(id)) // 2]; C, v, z = load(id, f); h, w = z.shape; M, fl = camera(id, f, h, w); x, y = grid(h, w); d = np.stack([(x - w / 2 + .5) / fl, -(y - h / 2 + .5) / fl, -np.ones_like(x)], -1) @ M[:3, :3].T; el = d[..., 2] / np.linalg.norm(d, axis=-1); m = (z > 1e5) & (el > 0) & (el < .03)
     return np.median(C[m], 0) if m.sum() > 50 else np.array([.5, .4, .35], F32)
-def haze(id, C, z): k = (1 - np.exp(-np.maximum(z - 60, 0) / 2600)) * EXT[id]; k[z > 1e5] = 0; k = (k * .92)[..., None]; return C * (1 - k) + horizon(id).astype(F32) * k
+def haze(id, f, C, z):
+    zm = cv2.medianBlur(np.minimum(z, 1e6).astype(F32), 5); near = z < zm * .4; iso = near & (cv2.boxFilter(near.astype(F32), -1, (3, 3), normalize=False) <= 3); L_ = np.stack([cv2.medianBlur(C[..., c].astype(F32), 5) for c in range(3)], -1); C = np.where(iso[..., None], L_, C); z = np.where(iso, zm, z)
+    h, w = z.shape; M, fl = camera(id, f, h, w); x, y = grid(h, w); d = np.stack([(x - w / 2 + .5) / fl, -(y - h / 2 + .5) / fl, -np.ones_like(x)], -1) @ M[:3, :3].T; el = d[..., 2]; sky_ = z > 1e5; hz = horizon(id).astype(F32); wz = M[2, 3] + el * z
+    under = sky_ & (el < .0015); C = np.where(under[..., None], hz * .96, C)
+    sea = (~sky_) & (wz < -40.5); far = cv2.GaussianBlur((sea * np.clip((z - 120) / 500, 0, 1)).astype(F32), (0, 0), 1.0) * sea; L = np.log1p(C * 4).astype(F32); md = np.stack([cv2.medianBlur(L[..., c], 5) for c in range(3)], -1); dk = sea & (L.sum(-1) < md.sum(-1) * .82); L = np.where(cv2.dilate(dk.astype(np.uint8), np.ones((2, 2), np.uint8)).astype(bool)[..., None] & sea[..., None], md, L); m = sea.astype(F32); q = cv2.GaussianBlur(L * m[..., None], (0, 0), sigmaX=4.0, sigmaY=.9) / (cv2.GaussianBlur(m, (0, 0), sigmaX=4.0, sigmaY=.9) + 1e-4)[..., None]; C = np.maximum(np.expm1(L + (q - L) * (far * .9)[..., None]) / 4, 0)
+    k = (1 - np.exp(-np.maximum(z - 60, 0) / 2600)) * EXT[id]; k[z > 1e5] = 0; k = (k * .92)[..., None]; return C * (1 - k) + horizon(id).astype(F32) * k
 def lights(id, f, C, z, expo):
     s = SWARM[id]; h, w = z.shape; t = (f - 1) / 24; M, fl = camera(id, f, h, w); Mi = np.linalg.inv(M); add = np.zeros((h * w, 3), F32); warm = np.array([1.0, .56, .22], F32); cyan = np.array([.42, .86, 1.0], F32); rg = np.random.default_rng(5); J = rg.normal(size=(swarm.N, 14, 2)); PH = rg.random((swarm.N, 14)) * 6.283
     x, y = grid(h, w); d = np.stack([(x - w / 2 + .5) / fl, -(y - h / 2 + .5) / fl, -np.ones_like(x)], -1) @ M[:3, :3].T; wz = M[2, 3] + d[..., 2] * z; sea = ((wz < -40.3) | (z > 1e5)).ravel(); zf = z.ravel(); G = 2 ** -expo
@@ -87,14 +92,14 @@ def lights(id, f, C, z, expo):
             for oy in (0, 1):
                 X, Y = x0 + ox, y0 + oy; m = (X >= 0) & (X < w) & (Y >= 0) & (Y < h); i = (Y * w + X)[m]; vis = (sea[i] if mask else zf[i] > zc[m] * .99); i = i[vis]; q = (e[m] * (fx[m] if ox else 1 - fx[m]) * (fy[m] if oy else 1 - fy[m]))[vis, None] * col[m][vis]
                 for c in range(3): add[:, c] += np.bincount(i, q[:, c], h * w).astype(F32)
-    sub = 4
+    sub = 14 if id == '24b' else 5
     for k in range(sub):
-        tt = t + (k - 1.5) / 24 * .5 / sub; fm = float(ss(*s['form'], tt)) if 'form' in s else 0; tg = s['t0'] + tt - (2.2 if id == '24b' and False else 0); P, B, hot = swarm.state(tg, fm, tt, s.get('stars', 0)); col = warm + (cyan - warm) * np.clip(hot, 0, 1)[:, None] * (hot != 2)[:, None]; col = np.where((hot > 1)[:, None], np.array([1, .40, .10]), col).astype(F32)
+        tt = t + (k - (sub - 1) / 2) / 24 * .5 / sub; fm = float(ss(*s['form'], tt)) if 'form' in s else 0; tg = s['t0'] + tt; P, B, hot = swarm.state(tg, fm, tt, s.get('stars', 0)); col = warm + (cyan - warm) * np.clip(hot, 0, 1)[:, None] * (hot != 2)[:, None]; col = np.where((hot > 1)[:, None], np.array([1, .40, .10]), col).astype(F32)
         def proj(Q): c = Q @ Mi[:3, :3].T + Mi[:3, 3]; zc = -c[:, 2]; zz = np.maximum(zc, .05); return w / 2 + fl * c[:, 0] / zz, h / 2 - fl * c[:, 1] / zz, zc
         px, py, zc = proj(P); e = B * (3.2 * (fl / 900) ** 1.2 * np.clip(110 / np.maximum(zc, 5), .30, 14)) / sub * G * (.85 + .25 * np.sin(tt * 3 + PH[:, 0])); e = e * (1 + 1.1 * (hot > 0)); put(px, py, zc, e, col, False)
-        R = P.copy(); R[:, 2] = -84 - P[:, 2]; px, py, zc = proj(R); e = e * .42
-        for j in range(0, 14, 2): put(px + J[:, j, 0] * (1.5 + fl * .0035), py + (J[:, j, 1] * .8 + .35 * np.sin(tt * 2.1 + PH[:, j])) * fl * .035, zc, e / 7 * (.6 + .6 * np.sin(tt * 5 + PH[:, j + 1])), col, True)
-    a = add.reshape(h, w, 3); core = cv2.GaussianBlur(a, (0, 0), .75) * 2.6; glow = cv2.GaussianBlur(a, (0, 0), 3.2) * 5 + cv2.GaussianBlur(a, (0, 0), 14) * 11; return C + core + glow * .8
+        R = P.copy(); R[:, 2] = -84 - P[:, 2]; px, py, zc = proj(R); e = e * 2.4
+        for j in range(0, 14, 2): put(px + J[:, j, 0] * (1.5 + fl * .0035), py + (J[:, j, 1] * .55 - .45 + .25 * np.sin(tt * 2.1 + PH[:, j])) * fl * (.15 if id == '28' else .06), zc, e / 7 * (.6 + .6 * np.sin(tt * 5 + PH[:, j + 1])), col, True)
+    a = add.reshape(h, w, 3); a = a / (1 + .05 * G ** -1 * a.max(-1, keepdims=True)); core = cv2.GaussianBlur(a, (0, 0), .75) * 2.8; glow = cv2.GaussianBlur(a, (0, 0), 3.2) * 3.4 + cv2.GaussianBlur(a, (0, 0), 14) * 5; glow = glow / (1 + .22 / G * glow.max(-1, keepdims=True)); return C + core + glow * .8
 # ---------------------------------------------------------------- picture finishing
 def bloom(C, amt=.055):
     hi = np.minimum(np.maximum(C - .9, 0), 14); s = cv2.resize(hi, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); b = cv2.GaussianBlur(s, (0, 0), 2.2) * .5 + cv2.GaussianBlur(s, (0, 0), 8) * .32
@@ -127,7 +132,7 @@ def gain(id, t):
     return g, w
 def finish(id, f):
     C, v, z = frame(id, f); expo = cam(id)[1]; C = mblur(C, np.clip(v, -90, 90).astype(F32), z.astype(F32)); t = (f - 1) / 24
-    if id in EXT: C = haze(id, C, z)
+    if id in EXT: C = haze(id, f, C, z)
     if id in SWARM: C = lights(id, f, C, z, expo)
     C = bloom(C * 2 ** expo); g, wh = gain(id, t); C = C * (g ** 2.2) + 0; C = np.ascontiguousarray(np.clip(C, 0, 500), F32); tone().applyRGB(C); C = cv2.resize(C, (W, H), interpolation=cv2.INTER_LANCZOS4); b = cv2.GaussianBlur(C, (0, 0), 1.6); C = C + np.clip((C - b) * .75, -.07, .07); b = cv2.GaussianBlur(C, (0, 0), 28); C = C + (C - b) * .05
     # grade

@@ -11,7 +11,7 @@ def proto(t):
         p[:m, 0] = np.select([e == 0, e == 1, e == 2, e == 3], [s - w / 2, np.full(m, w / 2), w / 2 - (s - w - h), np.full(m, -w / 2)]); p[:m, 1] = np.select([e == 0, e == 1, e == 2, e == 3], [np.full(m, h / 2), h / 2 - (s - w), np.full(m, -h / 2), -h / 2 + (s - 2 * w - h)])
         p[m:, 0] = (q[m:, 0] - .5) * w; p[m:, 1] = (q[m:, 1] - .5) * h; return p + [cx, cz]
     def seg(a, b, n, w=.8): q = g.random(n)[:, None]; return np.array(a) + (np.array(b) - np.array(a)) * q + g.normal(0, w * .35, (n, 2))
-    A = -2.2 + .38 * np.sin(2 * np.pi * .8 * t); sh = np.array([19.5, 4]); el = sh + [9, -5]; ha = el + 14 * np.array([np.cos(A + 3.45), np.sin(A + 3.45) * -1]) * np.array([1, 1])
+    A = 1.18 + .42 * np.sin(2 * np.pi * .8 * t); sh = np.array([17.5, 5]); el = sh + [8.5, 3.5]; ha = el + 15 * np.array([np.cos(A), np.sin(A)])
     P = [rect(0, -2, 34, 26, 900), rect(0, 22, 29, 19, 760), rect(0, 22.5, 21, 11.5, 420), rect(-5, 24, 3, 5, 230, .75), rect(5, 24, 3, 5, 230, .75), seg((-4.5, 19), (0, 17.6), 90, .3), seg((0, 17.6), (4.5, 19), 90, .3), rect(-9, -19, 8, 5, 200), rect(9, -19, 8, 5, 200), seg((9, 31.5), (11, 42), 90, .3), seg(sh, el, 160), seg(el, ha, 180), rect(ha[0], ha[1] + 2, 5.5, 5.5, 300, .5)]
     B = np.concatenate(P); a = np.zeros(N, int); hot = np.zeros(N); s = 0
     for i, p in enumerate(P): hot[s:s + len(p)] = {3: 1, 4: 1, 5: 1, 6: 1, 12: 2}.get(i, 0); s += len(p)

@@ -15,6 +15,7 @@ def sea_anim(st, m=None):
         if n.name.startswith('SeaN'): sp = {'SeaN0.022': .10, 'SeaN0.1': .22, 'SeaN0.55': .5}[n.name]; n.inputs['W'].default_value = 0; d = n.inputs['W'].driver_add('default_value').driver; d.expression = f'frame*{sp/24}'
         if n.name.startswith('SeaMap'): d = n.inputs['Location'].driver_add('default_value', 1).driver; d.expression = f'frame*{.05}'
 def lab(st, time='day', level=None, key=1.0, strips=True, far=True):
+    st.clampd = 5
     st.gloss = False; st.link('Lab'); sky(st, {'day': 'day', 'dawn': 'dawn', 'dusk': 'dusk', 'night': 'night'}[time], {'day': .55, 'dawn': .8, 'dusk': 1.4, 'night': 3}[time], cam_strength={'day': .8, 'dawn': .62, 'dusk': .95, 'night': 1.5}[time]); sea(st)
     level = level or (lambda i, t: 1.0)
     st.strips = []
@@ -30,6 +31,7 @@ def lab(st, time='day', level=None, key=1.0, strips=True, far=True):
     st.spot((-5.6, 8.2, 3.0), (-5.6, 9, 1.0), 60, 34, (1, .72, .42), .06); st.point((5.0, 11.5, 1.9), 40, (.3, .55, 1), .35)
     return st
 def lounge(st, time='dawn', lamps=1.0, fill=1.0):
+    st.clampd = 5
     st.gloss = False; st.link('Lounge'); sky(st, time, {'day': .6, 'dawn': .85, 'dusk': 1.5, 'night': 3}[time], cam_strength={'day': .8, 'dawn': .85, 'dusk': 1.0, 'night': 1.35}[time]); sea(st)
     p = st.area((0, 3.85, 1.7), (0, -1, 1.0), {'day': 330, 'dawn': 300, 'dusk': 90, 'night': 18}[time] * fill, 9.4, {'day': (.86, .93, 1), 'dawn': (1, .76, .56), 'dusk': (.95, .5, .42), 'night': (.4, .55, 1)}[time], sy=3.0); p.visible_glossy = False
     if time in ('dawn', 'day'): st.sun(-V(st.sund), 3.2 if time == 'dawn' else 2.5, (1, .66, .38) if time == 'dawn' else (1, .95, .88), 1.2)

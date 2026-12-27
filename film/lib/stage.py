@@ -76,7 +76,7 @@ class Stage:
         r = s.sc.render; r.engine = 'CYCLES'; c = s.sc.cycles; r.resolution_x, r.resolution_y = w, h; r.resolution_percentage = 100
         c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = adaptive; c.adaptive_min_samples = 6; c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'FAST'; c.denoising_quality = 'BALANCED'
         c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transparent_max_bounces = bounces[0], bounces[1], bounces[2], 8; c.transmission_bounces = 3; c.volume_bounces = 0
-        c.sample_clamp_indirect = clamp; c.sample_clamp_direct = 0; c.caustics_reflective = False; c.caustics_refractive = False; c.blur_glossy = 1.0; c.use_light_tree = True
+        c.sample_clamp_indirect = clamp; c.sample_clamp_direct = getattr(s, 'clampd', 0); c.caustics_reflective = False; c.caustics_refractive = False; c.blur_glossy = 1.0; c.use_light_tree = True
         c.use_auto_tile = False; r.use_persistent_data = True; c.seed = s.seed; c.use_animated_seed = True; c.debug_use_spatial_splits = False
         r.use_motion_blur = False; vl = s.sc.view_layers[0]; vl.use_pass_vector = True; vl.use_pass_z = True; r.film_transparent = False
         s.sc.view_settings.view_transform = 'AgX'; s.sc.view_settings.exposure = exposure; s.exposure = exposure; r.dither_intensity = 0
