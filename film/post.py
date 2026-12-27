@@ -67,8 +67,9 @@ def frame(id, f):
     if f in fs: C, v, z = load(id, f); return clean(id, f), .5 * (vnext(v) - vprev(v)), np.minimum(z, 1e6)
     a = max(q for q in fs if q < f); b = min(q for q in fs if q > f); c, v, z = tween(id, a, b, f); return c, .5 * (v[..., 2:] - v[..., :2]), z
 def mblur(C, v, z, shutter=.5, n=9):
-    sp = np.hypot(v[..., 0], v[..., 1])
-    if np.percentile(sp, 99.5) < 1.2: return C
+    sp = np.hypot(v[..., 0], v[..., 1]); q_ = np.percentile(sp, 99.5)
+    if q_ < 1.2: return C
+    n = int(np.clip(q_ * shutter * 1.1, 9, 33)) | 1
     big = cv2.dilate(sp, np.ones((9, 9), np.uint8)); big = cv2.dilate(big, np.ones((9, 9), np.uint8)); r = 9; s = 4; h, w = z.shape; sm = cv2.resize(v, (w // s, h // s), interpolation=cv2.INTER_NEAREST); ms = np.hypot(sm[..., 0], sm[..., 1]); best = ms.copy(); bv = sm.copy()
     for dy in range(-4, 5, 2):
         for dx in range(-4, 5, 2): q = np.roll(ms, (dy, dx), (0, 1)); m = q > best; best[m] = q[m]; bv[m] = np.roll(sm, (dy, dx), (0, 1))[m]
@@ -104,6 +105,8 @@ def lights(id, f, C, z, expo):
         px, py, zc = proj(P); e = B * (3.2 * (fl / 900) ** 1.2 * np.clip(110 / np.maximum(zc, 5), .30, 14)) / sub * G * (.85 + .25 * np.sin(tt * 3 + PH[:, 0])); e = e * (1 + 1.1 * (hot > 0)); put(px, py, zc, e, col, False)
         R = P.copy(); R[:, 2] = -84 - P[:, 2]; px, py, zc = proj(R); e = e * 2.4
         for j in range(0, 14, 2): put(px + J[:, j, 0] * (1.5 + fl * .0035), py + (J[:, j, 1] * .55 - .45 + .25 * np.sin(tt * 2.1 + PH[:, j])) * fl * (.15 if id == '28' else .06), zc, e / 7 * (.6 + .6 * np.sin(tt * 5 + PH[:, j + 1])), col, True)
+    if id in ('25', '26'):          # broad glitter path: waves mirror the swarm towards the viewer
+        rr = np.random.default_rng(int(t * 8)); cx = P.mean(0); c_ = cx @ Mi[:3, :3].T + Mi[:3, 3]; X0 = w / 2 + fl * c_[0] / max(1, -c_[2]); far = np.array([cx[0], 9000., -42.]) @ Mi[:3, :3].T + Mi[:3, 3]; yh = h / 2 - fl * far[1] / max(1, -far[2]); m_ = 2600; u = rr.random(m_) ** 1.25; Y = yh + 1 + u * (h - yh); Xs = X0 + rr.normal(size=m_) * w * (.045 + .07 * u); amt = B.mean() * min(1, max(0, (cx[2] + 5) / 40)); put(Xs, Y, np.full(m_, 1.), np.full(m_, 1.5 * amt * G) * (1 - .55 * u) * rr.random(m_) ** 2 * 2.2, np.tile(warm, (m_, 1)), True)
     a = add.reshape(h, w, 3); a = a / (1 + .05 * G ** -1 * a.max(-1, keepdims=True)); core = cv2.GaussianBlur(a, (0, 0), .75) * 2.8; glow = cv2.GaussianBlur(a, (0, 0), 3.2) * 3.4 + cv2.GaussianBlur(a, (0, 0), 14) * 5; glow = glow / (1 + .22 / G * glow.max(-1, keepdims=True)); return C + core + glow * .8
 # ---------------------------------------------------------------- picture finishing
 def bloom(C, amt=.055):
@@ -141,7 +144,7 @@ def finish(id, f):
     if id in SWARM: C = lights(id, f, C, z, expo)
     C = bloom(C * 2 ** expo); g, wh = gain(id, t); C = C * (g ** 2.2) + 0; C = np.ascontiguousarray(np.clip(C, 0, 500), F32); tone().applyRGB(C); C = cv2.resize(C, (W, H), interpolation=cv2.INTER_LANCZOS4); b = cv2.GaussianBlur(C, (0, 0), 1.6); C = C + np.clip((C - b) * .75, -.07, .07); b = cv2.GaussianBlur(C, (0, 0), 28); C = C + (C - b) * .05
     # grade
-    L = C @ np.array([.2126, .7152, .0722], F32); L3 = L[..., None]
+    L = C @ np.array([.2126, .7152, .0722], F32); L3 = L[..., None]; C = L3 + (C - L3) * (.50 + .50 * ss(.03, .22, L3)).astype(F32)      # film-like: shadows lose colour
     if id in OLD: C = L3 + (C - L3) * .80; C *= np.array([.985, 1.0, 1.02], F32); C = C * .97 + .012
     else: C = L3 + (C - L3) * 1.07; sh = np.clip(1 - L3 * 2.4, 0, 1); hi = np.clip(L3 * 1.8 - .8, 0, 1); C = C + sh * np.array([-.006, .001, .009], F32) + hi * np.array([.010, .002, -.012], F32)
     x, y = grid(H, W); r2 = ((x / W - .5) ** 2 * 1.1 + (y / H - .5) ** 2 * .9); C = C * (1 - .55 * np.clip(r2 - .06, 0, 1))[..., None] ; C = C * (1 - wh) + wh

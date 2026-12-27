@@ -223,7 +223,7 @@ class Actor:
         # face
         X = {k: np.array([tr(t) for t in ts]) for k, tr in s.f.items()}; z = np.zeros(N); g = lambda k: X.get(k, z).copy()
         if hum:
-            K = {k: g(k) for k in X}; op = g('open') + env * .52; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .35; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .55 * (env > .05); K['upper'] = g('upper') + env * .22; K['part'] = g('part') + env * .15
+            K = {k: g(k) for k in X}; op = g('open') + env * .33; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .35; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .55 * (env > .05); K['upper'] = g('upper') + env * .20; K['part'] = g('part') + env * .22
             K['press'] = g('press')
             sm = g('smile')
             for q in 'LR':

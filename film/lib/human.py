@@ -95,7 +95,7 @@ class Strands:
                 a, b = base + i*segs + k, base + i*segs + (k+1) % segs
                 s.f.append([a, b, b + segs, a + segs])
 
-def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col=(.012,.013,.016), pants_col=(.03,.045,.075), seed=1):
+def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col=(.020,.0215,.026), pants_col=(.03,.045,.075), seed=1):
     rnd = random.Random(seed); nr = np.random.default_rng(seed)
     v0, faces, grp = load_base()
     M = 'macrodetails/'
@@ -174,7 +174,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
     for f in tq:
         if all(torso_(i) or any(armw[s][i] > .5 for s in 'lr') for i in f):
             for a, b in zip(f, f[1:] + f[:1]): ec[(min(a, b), max(a, b))] = ec.get((min(a, b), max(a, b)), 0) + 1
-    cq = np.array(sorted({i for e, c in ec.items() if c == 1 for i in e if v[i, 2] > neckz - .12 and abs(v[i, 0]) < .13})); NP = np.linalg.lstsq(np.c_[np.ones(len(cq)), v[cq, 1]], v[cq, 2], rcond=None)[0]; NP[0] += .004
+    cq = np.array(sorted({i for e, c in ec.items() if c == 1 for i in e if v[i, 2] > neckz - .12 and abs(v[i, 0]) < .13})); NP = np.linalg.lstsq(np.c_[np.ones(len(cq)), v[cq, 1]], v[cq, 2], rcond=None)[0]; NP[0] += .021
     print('neckline', len(cq), NP.round(3), 'fit', float(np.abs(v[cq, 2] - NP[0] - NP[1] * v[cq, 1]).max()))
     # --- skin object
     def hidden(i):
@@ -183,7 +183,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
         for s in 'lr':
             if d in (f'lowerarm_{s}', f'hand_{s}') or any(d.startswith(x) and d.endswith('_' + s) for x in ('thumb','index','middle','ring','pinky')): return False
             if d == f'upperarm_{s}': return along(i, s) < .60
-        return v[i, 2] < NP[0] + NP[1] * v[i, 1] - .010
+        return v[i, 2] < NP[0] + NP[1] * v[i, 1] - .012
     bf = [f for f, g in zip(faces, grp) if g == 'body' and not all(hidden(i) for i in f)]
     used = sorted({i for f in bf for i in f}); mp = {i: k for k, i in enumerate(used)}
     skin = skin_material(name)
@@ -191,10 +191,13 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
     skin_masks(body, v[used], W[used], bones, eyec, bn[used], beard, dom[used])
     bind(body, W[used], {k: d[used] for k, d in keys.items()}, subsurf=1); out['skin'] = body
     # teeth + tongue
-    for part, col, r in (('helper-upper-teeth', (.75,.71,.62), .25), ('helper-lower-teeth', (.75,.71,.62), .25), ('helper-tongue', (.45,.12,.11), .4)):
+    for part, col, r in (('helper-upper-teeth', (.75,.71,.62), .25), ('helper-lower-teeth', (.75,.71,.62), .25), ('helper-tongue', (.24,.075,.065), .45)):
         pf = [f for f, g in zip(faces, grp) if g == part]; u = sorted({i for f in pf for i in f}); m2 = {i: k for k, i in enumerate(u)}
         m, nt, b = nodes(name + part); setp(b, color=col, rough=r, sss=.1)
-        o = new_mesh(name + part, v[u], [[m2[i] for i in f] for f in pf], m); bind(o, W[u], {k: d[u] for k, d in keys.items()}, 1)
+        o = new_mesh(name + part, v[u], [[m2[i] for i in f] for f in pf], m); sh_ = {k: d[u].copy() for k, d in keys.items()}
+        if part == 'helper-tongue': f_ = np.clip((v[u, 1].max() - v[u, 1]) / np.ptp(v[u, 1]) * 1.4, 0, 1)[:, None]; sh_['open'] = np.array([0, .013, -.0185]) * f_; o.data.vertices.foreach_set('co', (v[u] + np.array([0, .004, -.0045]) * f_).ravel())
+        if part == 'helper-upper-teeth': o.data.vertices.foreach_set('co', (v[u] + np.array([0, -.0005, -.0075])).ravel())
+        bind(o, W[u], sh_, 1)
     # --- eyes
     em = eye_material(name)
     for s in 'lr':
@@ -249,7 +252,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
                 a_, b_ = np.array(jz(f'upperarm_{s}')), np.array(jz(f'lowerarm_{s}')); d_ = b_ - a_; sv[i] -= d_ * ((sv[i] - a_) @ d_ / (d_ @ d_) - CUT)
         if i in cqs:
             for _ in range(6):
-                sv[i, 2] = NP[0] + NP[1] * sv[i, 1]; q, n_, _, dist = bvh.find_nearest(Vector(sv[i])); n2 = np.array(n_) * [1, 1, 0]; n2 /= max(1e-6, np.linalg.norm(n2)); sv[i] = np.array(q) + n2 * .0065
+                sv[i, 2] = NP[0] + NP[1] * sv[i, 1]; q, n_, _, dist = bvh.find_nearest(Vector(sv[i])); n2 = np.array(n_) * [1, 1, 0]; n2 /= max(1e-6, np.linalg.norm(n2)); sv[i] = np.array(q) + n2 * .0040
             sv[i, 2] = NP[0] + NP[1] * sv[i, 1]
         if v[i, 2] < hipz + .05: sv[i, 2] = hipz - .075 + .02 * abs(sv[i, 0]) / .2
     # drape: below the chest the front falls vertically instead of tucking under
@@ -326,7 +329,7 @@ def beard_density(p, eyec, mouth, lipsd, jaw_side_x):
     d = 1 - sst(-.006, .004, z - line)
     d *= sst(mz - .088, mz - .066, z + (y - my) * .10)            # neck line
     d *= 1 - sst(.030, .042, y - (my + .062))                       # stop in front of the ear
-    lip = np.sqrt((x / .0285) ** 2 + ((z - mz) / .0115) ** 2)
+    lip = np.sqrt((x / .0268) ** 2 + ((z - mz) / np.where(z > mz, .0088, .0106)) ** 2)
     d *= sst(.92, 1.12, lip)
     d *= 1 - .55 * np.exp(-((x - .021) / .006) ** 2 - ((z - mz + .012) / .006) ** 2)
     return d
@@ -349,13 +352,13 @@ def hair_all(out, name, v, W, faces, grp, keys, dom, eyec, bones, bind, rnd, bea
     if beard > 0:
         m = beard_density(cen, eyec, mouth, None, None) + .02; m *= (cen[:, 2] < ez - .004) & (cen[:, 1] < ear_y) & (cen[:, 2] > mouth[2] - .1)
         inside = (np.abs(cen[:, 0]) < .03) & (cen[:, 1] > mouth[1] + .024) & (np.abs(cen[:, 2] - mouth[2]) < .02) ; m = m * ~inside
-        fi, ba, pt = sample(int(15000 * beard), m); dn = beard_density(pt, eyec, mouth, None, None)
+        fi, ba, pt = sample(int(12500 * beard), m); dn = beard_density(pt, eyec, mouth, None, None)
         for k in np.where(nr.random(len(pt)) < dn)[0]:
             p, n = pt[k], nrm[fi[k]]; L = (.0055 + .0045 * nr.random()) * (.75 + .35 * dn[k])
             dwn = np.array([p[0] * 1.2, -.02, -1.0]) if p[2] < mouth[2] + .006 or abs(p[0]) > .034 else np.array([np.sign(p[0]) * .9, -.1, -.7])
             dwn = dwn / np.linalg.norm(dwn); j = nr.normal(0, .22, 3)
             d0 = n * .75 + dwn * .6 + j; d0 /= np.linalg.norm(d0); d1 = n * .25 + dwn + j; d1 /= np.linalg.norm(d1)
-            S.add([p - n * .0008, p + d0 * L * .5, p + d0 * L * .5 + d1 * L * .55], .000085 + .00004 * nr.random(), fi[k], ba[k])
+            S.add([p - n * .0008, p + d0 * L * .5, p + d0 * L * .5 + d1 * L * .55], .00015 + .00011 * nr.random() ** 2, fi[k], ba[k])
     # eyebrows
     for s, sg in (('l', 1), ('r', -1)):
         ex = abs(eyec['l'][0]); bx = np.abs(cen[:, 0]); side = np.sign(cen[:, 0]) == sg
@@ -390,7 +393,7 @@ def hair_all(out, name, v, W, faces, grp, keys, dom, eyec, bones, bind, rnd, bea
     m, nt, b = nodes(name + 'Hair'); setp(b, rough=.42, spec=.35)
     g = nt.nodes.new('ShaderNodeObjectInfo'); at = link_attr(nt, 'tone'); r = nt.nodes.new('ShaderNodeValToRGB')
     r.color_ramp.elements[0].color = (.012, .008, .006, 1); r.color_ramp.elements[0].position = 0
-    r.color_ramp.elements[1].color = (.055, .034, .022, 1); r.color_ramp.elements[1].position = .9
+    r.color_ramp.elements[1].color = (.105, .062, .036, 1); r.color_ramp.elements[1].position = .9
     e = r.color_ramp.elements.new(.96); e.color = (.42, .40, .38, 1)
     nt.links.new(at.outputs['Fac'], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs['Base Color'])
     o = new_mesh(name + 'Hair', V, S.f, m); tone = np.zeros(len(V)); i = 0
@@ -450,9 +453,11 @@ def skin_masks(ob, p, W, bones, eyec, n, beard, dom):
     cy = mc[1] + .10
     side = sst(.046, .070, x) * sst(mc[1] + .050, mc[1] + .118, y); back = sst(cy, cy + .05, y)
     sc = np.maximum(side, back) * (1 - sst(ez + .05, ez + .085, z)) * sst(mc[2] - .005, mc[2] + .02, z) * head * (1 - sst(.074, .084, x)) * .36
-    for nme, a in (('lip', lipmask), ('red', red), ('beard', np.maximum(bd, sc))):
+    inner = head * (x < .034) * (np.abs(z - mc[2] + .002) < .020) * sst(.010, .014, y - mc[1] - (x / .03) ** 2 * .014)
+    for nme, a in (('inner', inner), ('lip', lipmask), ('red', red), ('beard', np.maximum(bd, sc))):
         ob.data.attributes.new(nme, 'FLOAT', 'POINT').data.foreach_set('value', a)
 MOUTH = [None]
+MOUTH_REST = (0., -.1618, 1.5796)
 
 def skin_material(name):
     m, nt, b = nodes(name + 'Skin'); L = nt.links.new; N = nt.nodes.new
@@ -470,22 +475,27 @@ def skin_material(name):
     c = mix(n1.outputs[0], (.52, .315, .215), (.62, .40, .285))
     c = mix(link_attr(nt, 'red').outputs['Fac'], c, (.55, .20, .13)); 
     n2 = N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 420; L(at.outputs['Vector'], n2.inputs['Vector'])
-    c = mix(link_attr(nt, 'beard').outputs['Fac'], c, (.13, .085, .068))
+    c = mix(link_attr(nt, 'beard').outputs['Fac'], c, (.17, .105, .078))
     c = mix(link_attr(nt, 'lip').outputs['Fac'], c, (.47, .22, .18))
+    c = mix(link_attr(nt, 'inner').outputs['Fac'], c, (.045, .012, .010))
     L(c, b.inputs['Base Color'])
-    setp(b, rough=.47, sss=.12, spec=.42); b.inputs['Subsurface Radius'].default_value = (1, .32, .16); b.inputs['Subsurface Scale'].default_value = .0065
+    setp(b, rough=.43, sss=.08, spec=.46); b.inputs['Subsurface Radius'].default_value = (1, .32, .16); b.inputs['Subsurface Scale'].default_value = .0065
     vo = N('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value = 900; L(at.outputs['Vector'], vo.inputs['Vector'])
     n3 = N('ShaderNodeTexNoise'); n3.inputs['Scale'].default_value = 160; n3.inputs['Detail'].default_value = 3; L(at.outputs['Vector'], n3.inputs['Vector'])
     ad = N('ShaderNodeMath'); ad.operation = 'ADD'; L(vo.outputs[0], ad.inputs[0]); L(n3.outputs[0], ad.inputs[1])
-    bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .16; bp.inputs['Distance'].default_value = .001; L(ad.outputs[0], bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
+    bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .22; bp.inputs['Distance'].default_value = .001; L(ad.outputs[0], bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
     return m
 
 def fabric_material(name, col, wr):
     m, nt, b = nodes(name); L = nt.links.new; N = nt.nodes.new
     setp(b, color=col, rough=.92, sheen=.05, sheen_r=.6, spec=.16); tc = N('ShaderNodeTexCoord')
     mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (4.6, 2.2, 2.0); mp.inputs['Rotation'].default_value = (.25, .4, .2); L(tc.outputs['Generated'], mp.inputs[0])
-    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.5; n.inputs['Detail'].default_value = 1.2; n.inputs['Distortion'].default_value = .5; L(mp.outputs[0], n.inputs['Vector'])
-    b1 = N('ShaderNodeBump'); b1.inputs['Strength'].default_value = .65 * wr; b1.inputs['Distance'].default_value = .02; L(n.outputs[0], b1.inputs['Height']); L(b1.outputs[0], b.inputs['Normal']); return m
+    n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1.5; n.inputs['Detail'].default_value = 1.0; n.inputs['Distortion'].default_value = .5; L(mp.outputs[0], n.inputs['Vector'])
+    n2 = N('ShaderNodeTexNoise'); n2.inputs['Scale'].default_value = 2.1; n2.inputs['Detail'].default_value = 0; n2.inputs['Distortion'].default_value = .9; L(mp.outputs[0], n2.inputs['Vector'])
+    a = N('ShaderNodeMath'); a.operation = 'SUBTRACT'; a.inputs[1].default_value = .5; L(n2.outputs[0], a.inputs[0]); c = N('ShaderNodeMath'); c.operation = 'ABSOLUTE'; L(a.outputs[0], c.inputs[0])
+    e = N('ShaderNodeMapRange'); e.interpolation_type = 'SMOOTHSTEP'; e.inputs[1].default_value = 0; e.inputs[2].default_value = .24; e.inputs[3].default_value = 1; e.inputs[4].default_value = 0; L(c.outputs[0], e.inputs[0])
+    s = N('ShaderNodeMath'); s.operation = 'MULTIPLY_ADD'; s.inputs[1].default_value = .13; L(e.outputs[0], s.inputs[0]); L(n.outputs[0], s.inputs[2])
+    b1 = N('ShaderNodeBump'); b1.inputs['Strength'].default_value = .8 * wr; b1.inputs['Distance'].default_value = .022; L(s.outputs[0], b1.inputs['Height']); L(b1.outputs[0], b.inputs['Normal']); return m
 
 def eye_mesh(r):
     import bmesh
@@ -496,7 +506,7 @@ def eye_mesh(r):
         if a < .55: vt.co *= 1 + .045 * (math.cos(a / .55 * math.pi) * .5 + .5)
     me = bpy.data.meshes.new('eye'); bm.to_mesh(me); bm.free(); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons)); return me
 
-def eye_material(name, iris=((.10, .045, .018), (.035, .014, .006))):
+def eye_material(name, iris=((.15, .068, .026), (.055, .022, .009))):
     m, nt, b = nodes(name + 'Eye'); L = nt.links.new; N = nt.nodes.new
     tc = N('ShaderNodeTexCoord'); no = N('ShaderNodeVectorMath'); no.operation = 'NORMALIZE'; L(tc.outputs['Object'], no.inputs[0])
     sx = N('ShaderNodeSeparateXYZ'); L(no.outputs[0], sx.inputs[0]); mul = N('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = -1; L(sx.outputs[1], mul.inputs[0])
@@ -504,9 +514,23 @@ def eye_material(name, iris=((.10, .045, .018), (.035, .014, .006))):
     r = N('ShaderNodeValToRGB'); L(ac.outputs[0], r.inputs[0]); cr = r.color_ramp
     cr.elements[0].position = 0; cr.elements[0].color = (.002, .002, .002, 1)
     cr.elements[1].position = 1; cr.elements[1].color = (.60, .50, .46, 1)
-    for p, c in ((.185, (.002, .002, .002)), (.205, iris[0]), (.36, iris[1]), (.42, (.012, .006, .004)), (.47, (.66, .60, .57)), (.8, (.64, .55, .51))):
+    for p, c in ((.185, (.002, .002, .002)), (.205, iris[0]), (.36, iris[1]), (.42, (.012, .006, .004)), (.47, (.78, .73, .70)), (.8, (.74, .65, .61))):
         e = cr.elements.new(p); e.color = (*c, 1)
-    L(r.outputs[0], b.inputs['Base Color']); setp(b, rough=.25, coat=1.0, coat_r=.02, sss=.05, spec=.5); return m
+    L(r.outputs[0], b.inputs['Base Color']); setp(b, rough=.25, coat=1.0, coat_r=.02, sss=.05, spec=.5)
+    def node(t, *i, **k):
+        q = N(t)
+        for a, x in k.items(): setattr(q, a, x)
+        for a, x in enumerate(i):
+            if x is None: continue
+            if hasattr(x, 'links'): L(x, q.inputs[a])
+            else: q.inputs[a].default_value = x
+        return q.outputs[0]
+    g_ = N('ShaderNodeNewGeometry'); inc = node('ShaderNodeVectorMath', g_.outputs['Incoming'], (-1, -1, -1), operation='MULTIPLY'); rf = node('ShaderNodeVectorMath', inc, g_.outputs['Normal'], operation='REFLECT')
+    cm = node('ShaderNodeVectorTransform', rf, vector_type='VECTOR', convert_from='WORLD', convert_to='CAMERA'); s_ = N('ShaderNodeSeparateXYZ'); L(cm, s_.inputs[0]); M = lambda op, a, b=None: node('ShaderNodeMath', a, b, operation=op)
+    def box(o, c, w): return node('ShaderNodeMapRange', M('ABSOLUTE', M('SUBTRACT', o, c)), w * .75, w, 1., 0.)
+    front = M('LESS_THAN', s_.outputs[2], 0.); main = M('MULTIPLY', box(s_.outputs[0], -.42, .20), box(s_.outputs[1], .46, .24)); fill = M('MULTIPLY', M('MULTIPLY', box(s_.outputs[0], .55, .14), box(s_.outputs[1], -.30, .20)), .10)
+    cor = node('ShaderNodeMapRange', ac.outputs[0], .50, .62, 1., 0.); val = N('ShaderNodeValue'); val.name = val.label = 'catch'; val.outputs[0].default_value = 1.6
+    L(M('MULTIPLY', M('MULTIPLY', M('MULTIPLY', M('ADD', main, fill), front), cor), val.outputs[0]), b.inputs['Emission Strength']); b.inputs['Emission Color'].default_value = (1, .97, .92, 1); return m
 
 def glasses(out, name, v, eyec, ao, faces, grp):
     ex, ez = abs(eyec['l'][0]), eyec['l'][2]
@@ -525,9 +549,20 @@ def glasses(out, name, v, eyec, ao, faces, grp):
             a = 2 * math.pi * k / 48; c, s = math.cos(a), math.sin(a); p = 3.2
             x = hw * np.sign(c) * abs(c) ** (2 / p); z = hh * np.sign(s) * abs(s) ** (2 / p)
             x *= 1 + .06 * (z / hh);  z -= .002
+            inn = x * sg < 0
+            if inn and z < 0: x *= 1 - .19 * (-z / hh) ** 1.3 ; z *= 1 - .06 * abs(x) / hw
             pts.append(np.array([sg * (ex + .0005) + x * (1 if sg > 0 else 1) * 1.0, 0, ez - .002 + z]))
             pts[-1][1] = fy + (abs(pts[-1][0]) - ex) ** 2 * 3.0 + max(0, abs(pts[-1][0]) - .012) * .10
         return pts
+    bv_ = BVHTree.FromPolygons([tuple(p) for p in v[:13380]], [f for f, g in zip(faces, grp) if g == 'body'])
+    def clear(r):
+        q = []
+        for p in r:
+            for dx, dz in ((0, 0), (.0016, 0), (-.0016, 0), (0, .0016), (0, -.0016)):
+                hit = bv_.ray_cast(Vector((p[0] + dx, p[1] - .15, p[2] + dz)), Vector((0, 1, 0)))[0]
+                if hit is not None: q.append(p[1] + .0040 - hit.y)
+        return max(q)
+    c0 = max(clear(rim(1)), clear(rim(-1))); fy -= min(.011, max(0, c0)); print('glasses forward by', round(c0, 4))
     def tube(pts, w, h, closed, mat, nme):
         V, F = [], []; n = len(pts)
         for i, p in enumerate(pts):
@@ -575,4 +610,4 @@ def build(name='Man', **k):
 HERO = {'head/head-round': .25, 'head/head-square': .25, 'head/head-fat-incr': .35, 'neck/neck-scale-horiz-incr': .5, 'neck/neck-scale-depth-incr': .4,
         'chin/chin-width-incr': .3, 'mouth/mouth-lowerlip-volume-incr': .4, 'mouth/mouth-upperlip-volume-incr': .25, 'nose/nose-width2-incr': .15,
         'nose/nose-point-down': .15, 'eyes/l-eye-scale-incr': .25, 'eyes/r-eye-scale-incr': .25, 'head/head-scale-vert-incr': .12,
-        'expression/units/caucasian/eye-left-opened-up': .3, 'expression/units/caucasian/eye-right-opened-up': .3}
+        'expression/units/caucasian/eye-left-opened-up': .55, 'expression/units/caucasian/eye-right-opened-up': .55, 'torso/measure-shoulder-dist-decr': .45, 'arms/l-upperarm-shoulder-muscle-decr': .45, 'arms/r-upperarm-shoulder-muscle-decr': .45, 'torso/torso-scale-horiz-decr': .25, 'neck/neck-scale-vert-incr': .35}

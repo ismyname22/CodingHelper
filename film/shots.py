@@ -48,7 +48,7 @@ DN, UP = (0, 0, -1), (0, 0, 1)
 def selfie_pose(m, x, y, t0, t1, z=1.42, fwd=1, off=0):
     """raise the phone like in the original mirror photo"""
     m.hands('r', [(t0, None), (t1, (x + .085, y + .40, z), (-1, .05, .22), (0, -1, -.1))], curl=[(t0, .3), (t1, .38)], pole=(-.35, .5, -1))
-@shot('01', 10, 3)
+@shot('01', 10, 1)
 def s01(st):
     looks.room26(st); m = st.cast('Young'); x, y = -.34, -1.02
     m.set(pos=(x, y, 0), yaw=180, lean=2, look=[(0, (.5, -.3, .9)), (1.2, (.5, -.3, .9)), (2.2, (x, 1.0, 1.52))], shrugl=.0, crouch=.015, nod=[(6.5, 0), (8, 3), (9.5, 0)]); selfie_pose(m, x, y, .6, 2.3); m.expr(browIn=.25, frown=.10); p = proto_at(st, (.93, -.36, .757), 12)
@@ -56,28 +56,29 @@ def s01(st):
     def pl(t): p_, G = W[min(len(W) - 1, int(round(t * 24)))]; k = ease((t - .6) / 1.7); return tuple(p_ + G @ (d * .09 + n * .030) + V((0, 0, .035 * k)))
     animate(ph, 'location', None, pl, 10); animate(ph, 'rotation_euler', None, lambda t: ((lambda k: (math.radians(-80 * (1 - k) - 4), 0, math.radians(3)))(ease((t - .6) / 1.7))), 10)
     l = st.area((x, y + .34, 1.47), (x, y, 1.55),   .38, .12, (.65, .8, 1)); st.cam([(0, (.30, -2.38, 1.60), (.02, 0, 1.40), 33), (10, (.17, -2.05, 1.58), (-.10, 0, 1.44), 37)], fstop=2.2, focus=[(0, (x, 1.0, 1.55))]); st.expo = .35
-@shot('02', 10, 2)
+@shot('02', 10, 1)
 def s02(st):
     looks.room26(st); piv = bpy.data.objects.new('Piv', None); st.sc.collection.objects.link(piv); bx, by, bz = .90, -.40, .757; piv.location = (bx + .085, by, bz)
     p = proto_at(st, (-.085, 0, 0), 0); p['Proto'].parent = piv; piv.rotation_euler.z = math.radians(-6)
     def fall(t):
         if t < 4.7: return 5 * math.sin((t - 3.6) * 9) * ease((t - 3.4) / .5) * .6 if t > 3.4 else 0
-        if t < 7.0: a = (t - 4.7); q = min(90, 6 + 150 * a * a + 10 * a); b = a - .72; return q if b < 0 else 90 - 9 * abs(math.sin(b * 14)) * math.exp(-b * 7)
-        return 90 * (1 - ease((t - 7.0) / 1.25)) + (3 * math.sin((t - 8.2) * 12) * math.exp(-(t - 8.2) * 4) if t > 8.2 else 0)
+        if t < 6.85: a = (t - 4.7); q = min(90, 6 + 150 * a * a + 10 * a); b = a - .72; return q if b < 0 else 90 - 9 * abs(math.sin(b * 14)) * math.exp(-b * 7)
+        return 90 * (1 - ease((t - 6.85) / 1.2)) + (2.2 * math.sin((t - 8.05) * 14) * math.exp(-(t - 8.05) * 5) if t > 8.05 else 0)
     animate(piv, 'rotation_euler', 1, lambda t: math.radians(fall(t)), 10)
-    arm = Track([(2.6, 0), (3.4, 150), (4.7, 150), (5.3, 60), (8.6, 40), (9.3, 120)]); wv = lambda t: 24 * math.sin(t * 13) * (1 if 3.3 < t < 5 else 0)
+    arm = Track([(2.6, 0), (3.4, 132), (4.7, 132), (5.25, 8), (8.45, 8), (8.95, 132)]); wv = lambda t: 26 * math.sin(t * 13) * (ease((t - 3.2) / .3) * (1 - ease((t - 4.8) / .3)) + ease((t - 8.75) / .3))
     animate(p['ProtoArm'], 'rotation_euler', 1, lambda t: -math.radians(arm(t)), 10); animate(p['ProtoFore'], 'rotation_euler', 1, lambda t: -math.radians(12 + .12 * arm(t) + wv(t)), 10)
-    proto_face(p, lambda t: ((1, 0) if t < 1.9 else (1, 1) if t < 5.35 else (1, .12) if t < 8.1 else (1, 1)), 10); animate(p['ProtoHead'], 'rotation_euler', 1, lambda t: math.radians(0 if t < 2 else 7 * math.sin(t * 1.4)), 10)
-    m = st.cast('Young'); m.set(pos=(1.45, -1.12, 0), yaw=155, lean=16, look=(bx, by, .95))
-    def h(t): a = math.radians(fall(t)); return V((bx + .085, by, bz)) + V((-.085 * math.cos(a) + .30 * math.sin(a), 0, .085 * math.sin(a) + .30 * math.cos(a)))
-    ks = [(5.7, (1.35, -.75, 1.25), (-.5, .6, -.5), (-.4, 0, -1)), (6.75, tuple(h(6.9) + V((.10, -.10, .10))), (-.6, .75, -.35), (-.5, 0, -1))] + [(t, tuple(h(t) + V((.09 + .0 * t, -.10, .085))), (-.65, .7, -.3), (-.6 - .1 * (t - 6), 0, -1)) for t in (7.0, 7.4, 7.8, 8.3)] + [(8.7, tuple(h(8.8) + V((.07, -.11, .12))), (-.65, .7, -.3), (-.3, 0, -1)), (9.6, (1.28, -.8, 1.15), (-.5, .6, -.5), (-.4, 0, -1))]
-    m.hands('l', ks, curl=[(5.7, .15), (6.9, .42), (8.5, .42), (9.2, .15)]); st.bake(); st.cam([(0, (.58, -1.52, 1.04), (.95, -.38, .935), 47), (10, (.64, -1.38, 1.01), (.96, -.38, .935), 48)], fstop=2.0, focus=[(0, (.9, -.46, .92))]); st.expo = .35
+    proto_face(p, lambda t: ((1, 0) if t < 1.9 else (1, 1) if t < 5.35 else (1, .12) if t < 7.7 else (1, 1)), 10); animate(p['ProtoHead'], 'rotation_euler', 1, lambda t: math.radians(0 if t < 2 else 7 * math.sin(t * 1.4)), 10)
+    m = st.cast('Young'); m.set(pos=(1.42, -.92, 0), yaw=203, lean=[(5.4, 6), (6.4, 30), (6.9, 30), (8.0, 14), (8.5, 14), (9.3, 4)], crouch=[(5.4, .02), (6.4, .16), (6.9, .16), (8.0, .04)], look=(bx, by, .95))
+    def grip(t, up=0.):          # palm on top of the head, fingers over its back edge, thumb on the side: turns with the robot
+        a = math.radians(fall(t)); u = V((math.sin(a), 0, math.cos(a))); ex = V((math.cos(a), 0, -math.sin(a))); d = (V((0, 1, 0)) - u * .30).normalized(); top = V((bx + .085, by, bz)) - ex * (.085 + .022) + u * .386; return tuple(top + u * (.036 + up) - d * .058 + V((0, -.004, 0))), tuple(d), tuple(-u - V((0, .30, 0)))
+    ks = [(5.5, (1.55, -.75, 1.25), (-.3, .8, -.3), (-.6, 0, -1)), (6.35, *grip(6.4, .06))] + [(t, *grip(t + .055)) for t in np.arange(6.6, 8.31, .1)] + [(8.6, *grip(8.6, .10)), (9.0, (1.10, -.62, 1.42), (-.1, .9, .1), (-.1, .1, -1)), (9.4, (1.5, -.8, 1.45), (-.3, .8, -.2), (-.4, 0, -1))]
+    m.hands('l', ks, curl=[(5.7, .12), (6.35, .20), (6.62, .40), (8.28, .40), (8.55, .14)], pole=(.6, .4, .2)); st.bake(); st.cam([(0, (.58, -1.52, 1.04), (.95, -.38, .935), 47), (10, (.64, -1.38, 1.01), (.96, -.38, .935), 48)], fstop=2.0, focus=[(0, (.9, -.46, .92))]); st.expo = .35
 # ------------------------------------------------------------------------------ dawn
-@shot('03a', 4.5, 3)
+@shot('03a', 4.5, 1)
 def s03a(st): looks.ext(st, 'dawn'); st.cam([(0, (6, 58, -39), (110, 190, -30), 24), (4.5, (24, 82, -33), (134, 214, -14), 24)], fstop=0, shake=.6)
-@shot('03b', 5.5, 3)
+@shot('03b', 5.5, 1)
 def s03b(st): looks.ext(st, 'dawn'); st.cam([(0, (64, 86, 26), (4, 0, -8), 30), (5.5, (30, 46, 13), (-1, -2, 0), 32)], fstop=0, shake=.5)
-@shot('04a', 5.5, 2)
+@shot('04a', 5.5, 1)
 def s04a(st):
     looks.lounge(st, 'dawn'); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-1.0, 3.0, 0), yaw=[(3.2, 180), (4.6, 100)], look=[(0, (1, 60, 3)), (3.0, (1, 60, 3)), (3.8, (.6, 2.5, 1.5))], twist=[(3, 0), (3.6, -14), (4.6, 0)]); m.hands('l', [(0, (-1.10, 3.05, 1.10), (.2, .1, 1), (.2, -1, 0))], curl=.4) if 0 else None
     h.walk([(3.1, .55), (1.4, 2.3), (.25, 2.75)], 0, 3.4, .52); h.set(look=(-1.0, 3.0, 1.55), yaw=[(3.0, 0), (3.6, 0)]); h.hands('r', [(0, (0, 0, 0), (0, 0, 0), (0, 0, 0))]); h.expr(smile=.9, happy=[(3.6, 0), (4.0, 1), (5, 1)]); h.say(vo('h1'), 2.7)
@@ -90,20 +91,29 @@ def tray(st, h, side, fwd=.36, z=1.08, lat=.12):
         ks.append((t, tuple(V((p[0], p[1], z + .008 * math.sin(t * 9))) + f * fwd + r * (-sg) * lat * 1), tuple((f * .9 + r * (sg) * .35)[:]), tuple((r * sg * 1.0)[:])))
     h.hands(side, ks, curl=.62)
 def handover(m, h, t): pass
-@shot('04b', 4.5, 2)
+@shot('04b', 4.5, 1)
 def s04b(st):
     looks.lounge(st, 'dawn'); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.80, 2.9, 0), yaw=96, look=[(0, (.45, 2.75, 1.10)), (1.4, (.25, 2.75, 1.52))], tilt=[(1, 0), (2, -5)], twist=0); h.set(pos=(.32, 2.80, 0), yaw=-88, look=(-.8, 2.9, 1.63), tilt=[(0, 0), (2, 7), (4, 4)], nod=[(2.8, 0), (3.2, 7), (3.6, 0), (3.9, 5), (4.3, 0)])
     h.hands('r', [(0, (-.03, 2.98, 1.14), (-1, .0, 0), (0, -1, .1))], curl=.55); h.expr(smile=1, happy=[(2.6, 0), (3, 1)]); m.expr(smile=[(1.0, .1), (2.2, .75)], browUp=[(.6, 0), (1.2, .9), (3, .3)]); m.say(vo('m1'), .9)
     m.hands('l', [(1.8, None), (3.6, (-.24, 3.02, 1.12), (.9, -.25, .05), (-.1, -.9, .15))], curl=[(2, .2), (3.8, .42)]); st.bake(); g = mk(st, kit.mug, None, 'Mug'); carry(st, g, h, 'r', (.085, .052, 0))
     st.area((-1.6, .6, 2.4), (-.4, 2.8, 1.4), 38, 1.4, (1, .85, .7)); st.cam([(0, (-.55, .72, 1.52), (-.28, 2.9, 1.37), 42), (4.5, (-.42, .84, 1.52), (-.28, 2.9, 1.39), 44)], fstop=2.2, focus=[(0, (-.6, 2.85, 1.5))])
-@shot('05a', 6, 2)
+def mouth_at(m, t):
+    """mouth position + face axes of the baked human at time t"""
+    W = m.world['head']; p, G = W[min(len(W) - 1, int(round(t * FPS)))]; q = V((0, human.MOUTH_REST[1], human.MOUTH_REST[2])) - m.H['head']; return p + G @ q, G @ V((0, -1, 0)), G @ V((0, 0, 1))
+@shot('05a', 6, 1)
 def s05a(st):
-    looks.lounge(st, 'dawn'); m = st.cast('Man'); m.set(pos=(-.80, 2.9, 0), yaw=62, look=[(0, (.0, 2.1, 1.35)), (.5, (.2, 1.9, 1.55)), (2.4, (.2, 1.9, 1.5)), (3.1, (-.3, 2.0, 1.25)), (3.9, (.5, 2.1, 1.52))], nod=[(.6, 0), (1.3, -9), (2.1, -9), (2.7, 4), (3.6, 0)], tilt=[(3.4, 0), (4.1, 6)])
-    f = V((.88, -.47, 0)); mo = V((-.80, 2.9, 1.555)) + f * .185; rt_ = V((-.47, -.88, 0)); fd = tuple(f * .62 - rt_ * .78 + V((0, 0, .12))); nn = tuple(V((0, 0, 1)).cross(f * .62 - rt_ * .78)); g_ = lambda dz, fw, l=0: tuple(mo + f * (fw - .10) + rt_ * (.095 + l) + V((0, 0, dz)))
-    m.hands('r', [(0, g_(-.33, .13), fd, nn), (1.2, g_(-.045, .055), fd, nn), (2.0, g_(-.035, .05), fd, nn), (2.9, g_(-.30, .13), fd, nn)], curl=.50, pole=(-.8, .3, -1))
-    m.expr(squint=[(1.5, 0), (2.2, .7), (3.2, .4), (4.5, .2)], browDn=[(1.7, 0), (2.4, .8), (3.4, .1)], browUpR=[(3.4, 0), (4.0, .7)], press=[(2.0, 0), (2.5, .9), (3.2, .1)], smile=[(4.6, 0), (5.6, .45)], pucker=[(.9, 0), (1.2, .5), (1.9, .5), (2.2, 0)]); m.blinks = [.4, 2.4, 2.75, 4.9]; m.say(vo('m2'), 3.6); st.bake()
-    g = mk(st, kit.mug, None, 'Mug'); tl = Track([(.8, 0), (1.3, 26), (2.0, 30), (2.6, 0)]); carry(st, g, m, 'r', (.085, .050, 0), lambda t: (-tl(t) * .45, -tl(t) * .75, 60)); st.area((.6, .9, 2.0), (-.7, 2.8, 1.55), 24, .9, (1, .86, .72)); st.cam([(0, (.42, 1.72, 1.58), (-.68, 2.86, 1.53), 55), (6, (.34, 1.80, 1.58), (-.70, 2.86, 1.56), 60)], fstop=2.0, focus=[(0, (-.71, 2.80, 1.60))])
-@shot('05b', 4, 2)
+    looks.lounge(st, 'dawn'); m = st.cast('Man'); up_ = (.55, 1.80, 1.60); m.set(pos=(-.80, 2.9, 0), yaw=56, look=[(0, (.0, 2.1, 1.35)), (.5, up_), (2.95, up_), (3.25, (-.42, 2.52, 1.20)), (3.62, (-.42, 2.52, 1.20)), (3.95, (.62, 2.02, 1.50))], nod=[(.5, 0), (1.05, -7), (1.55, -7), (1.95, 0)], tilt=[(3.7, 0), (4.1, 5)])
+    m.expr(browDn=[(2.25, 0), (2.6, .55), (3.6, .55), (4.0, 0)], browUpR=[(3.7, 0), (4.05, .75)], frown=[(2.3, 0), (2.65, .28), (3.8, .2), (4.9, .1), (5.4, 0)], press=[(2.3, 0), (2.6, .35), (3.5, .3), (3.8, 0)], smile=[(5.35, 0), (5.9, .45)], pucker=[(.65, 0), (.95, .45), (1.55, .45), (1.85, 0)], part=[(.7, 0), (.95, .25), (1.5, .25), (1.8, 0)]); m.blinks = [.35, 3.05, 5.2]; m.say(vo('m2'), 3.75)
+    st.bake(); th = Track([(.55, 0), (1.05, 30), (1.5, 34), (1.95, 3)]); near = Track([(0, 0), (.95, 1), (1.6, 1), (2.15, .30), (3.0, .22), (3.5, .30), (4.4, .05), (6, 0)]); f0 = V((math.sin(math.radians(56)), -math.cos(math.radians(56)), 0)); rt = V((f0.y, -f0.x, 0)); rest = V((-.80, 2.9, 1.255)) + f0 * .30 + rt * .05; U = V((0, 0, 1)); pose = []
+    for i in range(int(6 * FPS) + 1):
+        t = i / FPS; lip, F, _ = mouth_at(m, t); F = (F * V((1, 1, 0))).normalized(); a = math.radians(th(t)); A = U * math.cos(a) - F * math.sin(a); P = F * math.cos(a) + U * math.sin(a); B = lip + F * .006 - U * .004 - A * .0945 + P * .040; k = near(t); pose.append((rest.lerp(B, k), A, P, F))
+    def wrist(t): B, A, P, F = pose[min(len(pose) - 1, int(round(t * FPS)))]; r_ = V((F.y, -F.x, 0)); d = (-r_ * .80 + P * .52 + A * .10).normalized(); n = (-P * .80 - r_ * .52).normalized(); return tuple(B + A * .047 - n * .056 - d * .078), tuple(d), tuple(n)
+    m.hands('r', [(t, *wrist(t + .05)) for t in np.arange(0, 6.01, .125)], curl=.52, pole=(-.25, .25, -1)); st.bake(); g = mk(st, kit.mug, None, 'Mug'); g.rotation_mode = 'QUATERNION'
+    W = m.world['hand_r']; d_, n_, _ = m.hf['r']
+    def gp(t): i = min(len(pose) - 1, int(round(t * FPS))); p, G = W[i]; return tuple(p + G @ d_ * .078 + G @ n_ * .056 - pose[i][1] * .047)
+    def gq(t): B, A, P, F = pose[min(len(pose) - 1, int(round(t * FPS)))]; r_ = V((F.y, -F.x, 0)); x = (-r_ * .80 - P * .60).normalized(); x = (x - A * x.dot(A)).normalized(); y = A.cross(x); return tuple(Matrix((x, y, A)).transposed().to_quaternion())
+    animate(g, 'location', None, gp, 6); animate(g, 'rotation_quaternion', None, gq, 6); st.area((.6, .9, 2.0), (-.7, 2.8, 1.55), 24, .9, (1, .86, .72)); st.area((-1.7, 4.3, 2.3), (-.8, 2.9, 1.6), 26, .9, (1, .72, .55)); st.cam([(0, (.36, 1.62, 1.58), (-.64, 2.84, 1.51), 55), (6, (.28, 1.70, 1.58), (-.66, 2.84, 1.54), 60)], fstop=2.2, focus=[(0, (-.71, 2.80, 1.60))]); st.expo = .15
+@shot('05b', 4, 1)
 def s05b(st):
     looks.lounge(st, 'dawn'); h = st.cast('HAMUDI'); m = st.cast('Man'); m.set(pos=(-.95, 2.75, 0), yaw=95, look=(.4, 2.8, 1.5)); h.set(pos=(.32, 2.80, 0), yaw=-62, look=(-.8, 2.55, 1.60), tilt=[(.2, 0), (.8, 9), (2.0, 9), (2.8, -7)], nod=[(2.9, 0), (3.2, 5), (3.6, 0)], shrugl=[(1.6, 0), (2.1, 1), (2.8, 0)], shrugr=[(1.6, 0), (2.1, 1), (2.8, 0)])
     h.hands('l', [(1.3, None), (2.0, (.42, 2.35, 1.10), (-.5, -.5, .2), (0, 0, 1)), (3.0, (.42, 2.35, 1.10), (-.5, -.5, .2), (0, 0, 1)), (3.7, None)], curl=.12); h.hands('r', [(1.3, None), (2.0, (-.02, 2.98, 1.10), (-.8, 0, .2), (0, 0, 1)), (3.0, (-.02, 2.98, 1.10), (-.8, 0, .2), (0, 0, 1)), (3.7, None)], curl=.12)
@@ -124,13 +134,13 @@ def lab_arms(st, seeds=(0, 1, 2), weld=None):
     return R
 def corridor(st):
     M = kit.mats(); kit.part('Corr', lambda r: (r.box((0, -20.6, -.05), (4.4, 7, .1), M['floor'], '', 0), r.box((-2.2, -20.6, 1.8), (.1, 7, 3.6), M['conc'], '', 0), r.box((2.2, -20.6, 1.8), (.1, 7, 3.6), M['conc'], '', 0), r.box((0, -20.6, 3.65), (4.4, 7, .1), M['graph'], '', 0), r.box((0, -24.1, 1.8), (4.4, .1, 3.6), M['graph'], '', 0), *[r.box((s * 2.13, -20.6, .12), (.02, 6.8, .03), M['warm'], '', 0) for s in (1, -1)])); a = st.area((0, -20.4, 3.55), (0, -20.4, 0), 20, 1.2, (1, .8, .58), sy=4); a.visible_glossy = False
-@shot('06', 10, 2)
+@shot('06', 10, 1)
 def s06(st):
     lev = lambda i, t: .015 + .985 * ease((t - 1.9 - i * .42) / .35) * (1 - .35 * math.exp(-((t - 2.25 - i * .42) / .06) ** 2)); looks.lab(st, 'dawn', level=lev); corridor(st); lab_arms(st)
     for s_, n in ((-1, 'DoorL'), (1, 'DoorR')): o = bpy.data.objects[n]; x0 = o.location.x; animate(o, 'location', 0, lambda t, s_=s_, x0=x0: x0 + s_ * 1.86 * ease((t - .5) / 1.8), 10)
     m = st.cast('Man'); h = st.cast('HAMUDI'); m.walk([(-.55, -19.3), (-.60, -10.6)], 1.7, 9.8, .66); h.walk([(.62, -19.45), (.70, -10.9)], 1.8, 9.9, .56); m.set(look=[(0, (0, -10, 1.8)), (5.0, (0, 0, 3)), (6, (-5, -5, 2.4)), (8, (.6, -9, 1.5))]); h.set(look=[(0, (0, -10, 1.6)), (6, (4, 0, 1.6))]); h.hands('l', [(6.0, None), (6.7, (1.15, -13.1, 1.68), (.1, .2, 1), (0, 1, 0)), (7.3, (1.05, -12.6, 1.72), (-.2, .2, 1), (0, 1, 0)), (7.9, (1.2, -12.1, 1.68), (.3, .2, 1), (0, 1, 0)), (8.6, None)], curl=.08)
     h.say(vo('h3'), 6.4); st.bake(); st.cam([(0, (.05, -23.0, 1.50), (0, -10, 1.70), 28), (2.6, (.05, -22.7, 1.52), (0, -10, 1.70), 27), (7.0, (.1, -18.6, 1.9), (0, -7, 1.75), 24), (10, (.5, -15.9, 2.9), (-.1, -5, 1.5), 22)], fstop=0, shake=.4); st.expo = .55
-@shot('07a', 5, 2)
+@shot('07a', 5, 1)
 def s07a(st):
     looks.lab(st, 'dawn'); R = lab_arms(st, weld=1); M = kit.mats(); 
     for k in range(9): o = kit.part('Pt', lambda r: (r.box((0, 0, .10), (.34, .42, .14), M[['blue', 'white', 'orange'][k % 3]], '', .02), r.cyl((0, 0, .17), (0, 0, .22), .09, M['steel'], '')), None, (-7.4, 0, .75)); animate(o, 'location', 1, lambda t, k=k: -13.4 + (k * 1.45 + .32 * t) % 13, 5)
@@ -145,7 +155,7 @@ def crate(st, u):
     animate(o, 'location', None, lambda t: tuple((W[int(round(t * 24))][0] + X[int(round(t * 24))][0]) / 2 + V((math.sin(u.rig.rotation_euler.z), 0, 0)) * 0 + (W[int(round(t * 24))][1] @ u.hf['l'][0]) * .10), st.dur); 
     def rz(t): d = s_['dirn'](min(1, max(0, (t - s_['t0']) / (s_['t1'] - s_['t0']))) * s_['L']); return math.atan2(d[0], -d[1])
     animate(o, 'rotation_euler', 2, rz, st.dur); st.expo = .65
-@shot('07b', 5, 2)
+@shot('07b', 5, 1)
 def s07b(st):
     looks.lab(st, 'dawn'); lab_arms(st); pr(st); m = st.cast('Man'); h = st.cast('HAMUDI'); m.walk([(.3, -13.0), (.3, -6.8)], 0, 5, .66); h.walk([(1.15, -12.1), (1.15, -5.95)], 0, 5, .56); m.set(look=[(0, (7.8, -9, 1.2)), (2.2, (7.8, -7, 1.2)), (3.4, (1.2, -8, 1.5))]); h.set(look=[(0, (0, -8, 1.6)), (3, (0.2, -6, 1.6))]); m.expr(smile=.55); h.expr(smile=1); st.bake()
     st.cam([(0, (-2.3, -11.0, 1.50), (1.6, -12.3, 1.28), 33), (5, (-2.2, -4.9, 1.5), (1.6, -6.6, 1.28), 33)], fstop=2.8, focus=lambda t: (.6, -13 + 1.24 * t, 1.45))
@@ -153,14 +163,14 @@ def pr(st):
     for i in range(7):
         gx, hd = bpy.data.objects.get(f'Pr{i}X'), bpy.data.objects.get(f'Pr{i}H')
         if gx: animate(hd, 'location', 0, lambda t, i=i: .13 * math.sin(t * 4.1 + i), st.dur); animate(gx, 'location', 1, lambda t, i=i: .12 * math.sin(t * 1.3 + i * 2), st.dur); gx.location.z = .44; st.expo = .65
-@shot('08a', 3.5, 2)
+@shot('08a', 3.5, 1)
 def s08a(st):
     looks.lab(st, 'dawn'); M = kit.mats(); p = kit.printer('PX', (3.0, -8, .9), 9, 0); bpy.data.objects.remove(bpy.data.objects['PXO']); c = V((3.0, -8, 1.072)); 
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2; cc = c + V((.078 * math.cos(a), .078 * math.sin(a), 0)); kit.part('Lay', lambda r: [r.loft([(j * .0032, .030, .030), (j * .0032 + .0015, .0312, .0312), (j * .0032 + .0030, .030, .030)], M['white'], '', M=Matrix.Translation(cc), seg=36, caps=(j == 11)) for j in range(12)])
     kit.part('LayC', lambda r: [r.loft([(j * .0032, .048, .048), (j * .0032 + .0015, .0492, .0492), (j * .0032 + .0030, .048, .048)], M['orange'], '', M=Matrix.Translation(c), seg=48, caps=(j == 11)) for j in range(12)])
     q = lambda t: V((.052 * math.cos(t * 3.2) , .052 * math.sin(t * 3.2), .108 + .066)); p['gx'].location.z = .172 + .0385 + .065; animate(p['gx'], 'location', 1, lambda t: q(t).y + .02, 3.5); animate(p['head'], 'location', 0, lambda t: q(t).x, 3.5); follow_light(st, lambda t: c + V((q(t).x, q(t).y, .055)), .12, (1, .45, .15), .004, 0); st.area((2.5, -8.6, 1.7), tuple(c), 9, .4, (1, .9, .8)); st.cam([(0, (2.80, -8.42, 1.27), tuple(c + V((0, 0, .035))), 62), (3.5, (2.93, -8.44, 1.24), tuple(c + V((0, 0, .035))), 66)], fstop=4, focus=[(0, tuple(c + V((0, -.03, .04))))], shake=.2)
-@shot('08b', 3.5, 2)
+@shot('08b', 3.5, 1)
 def s08b(st):
     looks.lab(st, 'dawn'); M = kit.mats(); a = kit.robot_arm('AX', .62, M['white']); a['root'].location = (2.4, -6.6, .92); a['tl'] = .125 + .165; kit.part('Bn', lambda r: (r.box((2.6, -7.2, .88), (1.8, 1.7, .08), M['black'], '', .01), r.box((2.5, -7.45, .945), (.30, .30, .05), M['graph'], '', .01), *[r.cyl((2.5 + x, -7.45 + y, .96), (2.5 + x, -7.45 + y, 1.0), .008, M['orange'], '') for x in (.05, -.05) for y in (.05, -.05)]))
     f, rot, P = kit.firefly('FA'); f.location = (2.5, -7.45, 1.012); f.scale = (1.5,) * 3; core = P['core']; cg = P['cage']; e = kit.empty('CC'); 
@@ -168,12 +178,12 @@ def s08b(st):
     z = Track([(0, .24), (1.7, 0.0), (3.5, 0)]); lx = Track([(0, .10), (1.0, 0)]); tgt = lambda t: V((2.5 + lx(t), -7.45, 1.012 + z(t)))
     animate(e, 'location', None, lambda t: tuple(tgt(t)), 3.5); up = Track([(2.1, 0), (3.5, .26)]); gr = kit.gripper(a['tool'], .042); [animate(g, 'location', 0, lambda t, s_=s_: s_ * (.046 + .022 * ease((t - 1.75) / .3)), 3.5) for g, s_ in zip(gr, (1, -1))]; kit.arm_anim(st, a, lambda t: tgt(t) + V((0, 0, .02 + up(t))))
     b = core.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; b.default_value = .2; b.keyframe_insert('default_value', frame=44); b.default_value = 16; b.keyframe_insert('default_value', frame=52); l = st.point((2.5, -7.47, 1.07), 0, (1, .6, .25), .02); animate(l.data, 'energy', 0, lambda t: 2.2 * ease((t - 1.8) / .35), 3.5); st.area((1.8, -8.2, 1.8), (2.5, -7.4, 1), 10, .5, (1, .92, .85)); st.cam([(0, (2.12, -8.02, 1.20), (2.5, -7.43, 1.06), 48), (3.5, (2.22, -8.06, 1.15), (2.5, -7.43, 1.05), 54)], fstop=3.2, focus=[(0, (2.5, -7.5, 1.03))], shake=.2)
-@shot('08c', 3, 2)
+@shot('08c', 3, 1)
 def s08c(st):
     looks.lab(st, 'dawn', key=.8); U = units(st, 4, lambda i, u: u.set(pos=(7.15, -1.2 + 1.45 * i, .12), yaw=-90, look=[(0, (4, -1.2 + 1.45 * i, .7)), (.7 + .28 * i, (4, -1.2 + 1.45 * i, .7)), (1.2 + .28 * i, (0, .2 + .7 * i, 1.6))])); 
     for i, u in enumerate(U): u.noblink = True; u.expr(blink=0, blinkL=[(.75 + .28 * i, 1), (.95 + .28 * i, 0)], blinkR=[(.75 + .28 * i, 1), (.95 + .28 * i, 0)], smile=[(1.2 + .28 * i, 0), (1.6 + .28 * i, .8)])
     st.bake(); st.cam([(0, (4.9, -2.1, 1.48), (7.05, .30, 1.50), 40), (3, (4.75, -1.75, 1.52), (7.05, .55, 1.52), 42)], fstop=4.0, focus=[(0, (7.0, .0, 1.6))]); st.expo = .65
-@shot('09a', 6, 2)
+@shot('09a', 6, 1)
 def s09a(st):
     looks.lab(st, 'dawn'); 
     def pl(i, u):
@@ -182,7 +192,7 @@ def s09a(st):
         if i == 4: u.set(tilt=[(3.9, 0), (4.05, 17), (4.5, 2), (4.62, 15), (5.2, 0)], turn=[(3.9, 0), (4.05, -14), (4.5, 0)], look=[(0, (-.6, 0, 1.55)), (4.6, (-.6, 0, 1.55)), (5.1, (2.3, y - 1.1, 1.5))]); u.expr(smile=[(3.9, 1), (4.1, 0)], happy=[(1.2, 0), (1.6, 1), (3.6, 1), (3.9, 0)], flat=[(4.6, 0), (5.0, 1)])
         if i == 2: u.set(look=[(0, (-.6, 0, 1.55)), (3.7, (-.6, 0, 1.55)), (4.4, (2.4, y + 1.0, 1.55))])
     units(st, 5, pl); m = st.cast('Man'); m.walk([(-.3, -4.6), (-.45, .6)], 0, 5.8, .64); m.set(look=[(0, (2.5, -2, 1.5)), (6, (2.5, 0, 1.5))]); m.hands('r', [(1.6, None), (2.2, (.18, -2.75, 1.48), (.2, .1, 1), (1, 0, 0)), (3.2, (.12, -2.0, 1.48), (.2, .1, 1), (1, 0, 0)), (3.9, None)], curl=.15); st.bake(); st.cam([(0, (-1.75, -4.3, 1.55), (2.3, -1.2, 1.30), 30), (6, (-1.55, -3.1, 1.52), (2.4, -.8, 1.35), 33)], fstop=2.8, focus=[(0, (2.4, -1.2, 1.5))]); st.expo = .65
-@shot('09b', 4, 2)
+@shot('09b', 4, 1)
 def s09b(st):
     looks.lab(st, 'dawn'); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.42, .6, 0), yaw=22, look=[(0, (2.0, -2.0, 1.5)), (1.5, (2.0, -2.0, 1.5)), (2.1, (.35, .5, 1.52)), (3.2, (.3, .5, 1.52))], nod=[(2.6, 0), (3.0, 5), (3.4, 0)]); h.set(pos=(.45, .75, 0), yaw=8, look=[(0, (2.0, -2.0, 1.5)), (.6, (-.4, .6, 1.62))], lean=[(0, 0), (.6, 4)], tilt=[(.4, 0), (1, -8)]); h.expr(smile=1, happy=[(.9, 0), (1.2, 1), (2.6, 1), (3.0, 0)], wide=[(3.0, 0), (3.3, .8)]); h.say(vo('h4'), .5); m.say(vo('m3'), 2.3); m.expr(smile=[(0, .3), (1.6, .3), (2.4, .7)], browUpL=[(1.8, 0), (2.3, 1.1)], press=[(1.5, .2), (2.2, 0)]);  st.bake()
     st.area((-1.3, -1.6, 2.5), (0, .6, 1.4), 40, 1.3, (1, .9, .8)); st.cam([(0, (.10, -1.42, 1.52), (.02, .6, 1.42), 42), (4, (.08, -1.24, 1.52), (.02, .6, 1.44), 44)], fstop=2.2, focus=[(0, (0, .55, 1.5))])
@@ -195,25 +205,25 @@ def holo_ff(st, z=1.27, scale=3.1, explode=None, spin=.45):
     for i in range(4): e = bpy.data.objects[f'HoloFan{i}']; b = e.location.copy(); animate(e, 'location', None, lambda t, b=b: tuple(b * (1 + .85 * ex(t))), st.dur); animate(rot[i], 'location', 2, lambda t: .030 * ex(t), st.dur); animate(rot[i], 'rotation_euler', 2, lambda t: 3 * t, st.dur)
     animate(P['ring'], 'location', 2, lambda t: -.028 * ex(t), st.dur); animate(P['cage'], 'location', 2, lambda t: .034 * ex(t), st.dur)
     hp = kit.part('HRing', lambda r: [r.loft([(-.001, R, R), (.001, R, R)], hm, '', seg=72, caps=False) for R in (.25, .33, .335)], None, (0, 4, 1.0)); hp.visible_shadow = False; animate(hp, 'location', 2, lambda t: .98 + .10 * (.5 + .5 * math.sin(t * .8)), st.dur); l = st.point((0, 4, z), 17, (.16, .58, 1.0), .16); return f; st.expo = .65
-@shot('10a', 6.4, 2)
+@shot('10a', 6.4, 1)
 def s10a(st):
     looks.lab(st, 'day', key=.55); holo_ff(st); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.60, 5.02, 0), yaw=16, lean=[(0, 6), (3, 10)], look=[(0, (0, 4, 1.27)), (4.3, (0, 4, 1.27)), (5.2, (.5, 4.8, 1.5))], crouch=.03); h.set(pos=(.68, 5.0, 0), yaw=-14, lean=7, look=[(0, (0, 4, 1.27)), (3.7, (0, 4, 1.27)), (4.1, (-.55, 4.9, 1.6)), (6, (-.55, 4.9, 1.6))], tilt=[(3.6, 0), (4.3, 9)])
     m.hands('r', [(0, (-.86, 4.52, .985), (.1, -1, -.05), (0, 0, -1))], curl=.12); m.hands('l', [(.2, (-.30, 4.55, 1.05), (.4, -1, .1), (.2, 0, -1)), (1.6, (-.22, 4.50, 1.26), (.5, -.8, .5), (.7, 0, .5)), (3.6, (-.16, 4.44, 1.30), (.6, -.8, .45), (.7, 0, .6)), (5, (-.35, 4.55, .985), (.4, -1, -.05), (0, 0, -1))], curl=[(0, .2), (1.6, .12), (5, .15)]); h.hands('r', [(0, (.40, 4.52, .985), (0, -1, -.05), (0, 0, -1))], curl=.1); h.hands('l', [(0, (.86, 4.52, .985), (0, -1, -.05), (0, 0, -1))], curl=.1)
     m.say(vo('m4'), .8); h.say(vo('h5'), 4.6); m.expr(smile=[(0, .2), (3, .45), (5.4, .2)], browUp=[(1, 0), (2, .5)]); h.expr(flat=[(4.2, 0), (4.5, .8)], smile=.4); st.bake(); st.area((-1.7, 2.7, 2.7), (0, 4.9, 1.4), 45, 1.2, (1, .9, .8)); st.cam([(0, (.34, 1.75, 1.58), (0, 4.7, 1.33), 38), (6.4, (.12, 2.15, 1.55), (0, 4.7, 1.36), 40)], fstop=2.8, focus=[(0, (0, 4.6, 1.5))])
-@shot('10b', 3.6, 2)
+@shot('10b', 3.6, 1)
 def s10b(st):
     looks.lab(st, 'day', key=.5); holo_ff(st, 1.20, 2.5); m = st.cast('Man'); m.set(pos=(-.60, 5.02, 0), yaw=22, lean=9, look=[(0, (.55, 4.85, 1.52)), (1.7, (.55, 4.85, 1.52)), (2.5, (0, 4, 1.27))], tilt=[(0, 3), (1, -3)]); m.say(vo('m5'), .55); m.expr(smile=[(0, .25), (1.6, .45), (2.4, .9)], browUp=[(.4, 0), (.9, .8), (2, .1)], squint=.1); m.hands('r', [(0, (-.86, 4.52, .985), (.1, -1, -.05), (0, 0, -1))]); m.hands('l', [(0, (-.35, 4.55, .985), (.4, -1, -.05), (0, 0, -1))]); st.bake(); st.area((-1.7, 3.4, 2.2), (-.6, 4.9, 1.55), 20, .8, (1, .88, .76)); st.cam([(0, (.02, 3.42, 1.50), (-.50, 4.88, 1.52), 55), (3.6, (-.03, 3.52, 1.50), (-.51, 4.88, 1.53), 58)], fstop=1.8, focus=[(0, (-.53, 4.78, 1.58))])
-@shot('11a', 5, 2)
+@shot('11a', 5, 1)
 def s11a(st):
     looks.lab(st, 'day', key=.55); ex = lambda t: ease((t - 1.0) / 1.5); holo_ff(st, 1.30, 3.2, ex); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.12, 5.12, 0), yaw=0, lean=10, look=(0, 4, 1.30)); h.set(pos=(.95, 5.0, 0), yaw=-25, lean=5, look=[(0, (0, 4, 1.24)), (2.6, (0, 4, 1.24)), (3.1, (-.1, 5, 1.6))], tilt=[(2.6, 0), (3.2, -8)])
     for sd, sg in (('l', 1), ('r', -1)): m.hands(sd, [(0, (-.05 + sg * .11, 4.62, 1.36), (-sg * .1, -.8, .55), (-sg, 0, 0)), (.9, (-.05 + sg * .10, 4.60, 1.38), (-sg * .1, -.8, .55), (-sg, 0, 0)), (2.5, (-.05 + sg * .42, 4.62, 1.44), (sg * .15, -.8, .6), (-sg, 0, 0)), (4.0, (-.05 + sg * .40, 4.62, 1.40), (sg * .1, -.8, .55), (-sg, 0, 0))], curl=[(0, .42), (.8, .42), (2.2, .10)])
     m.expr(smile=[(0, .2), (2.4, .6)], browUp=[(1, 0), (2, .5)]); h.expr(wide=[(1.2, 0), (1.8, 1), (3, .2)], smile=.6); h.say(vo('h6'), 3.3); st.bake(); st.area((-1.6, 2.6, 2.6), (0, 4.9, 1.4), 40, 1.2, (1, .9, .8)); st.cam([(0, (-.62, 2.55, 1.72), (.08, 4.5, 1.36), 38), (5, (-.15, 2.42, 1.66), (.12, 4.6, 1.38), 38)], fstop=2.8, focus=[(0, (0, 4.2, 1.45)), (2.8, (0, 4.2, 1.45)), (3.4, (.5, 4.8, 1.5))])
-@shot('11b', 5, 2)
+@shot('11b', 5, 1)
 def s11b(st):
     looks.lab(st, 'day', key=.55); holo_ff(st, 1.19, 2.3, lambda t: .55); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.38, 5.10, 0), yaw=20, lean=6, look=[(0, (.5, 4.9, 1.5)), (.8, (0, 4, 1.24)), (3.4, (0, 4, 1.24)), (4.1, (.5, 4.9, 1.5))], shrugl=[(.6, 0), (1.0, .9), (1.7, 0)], shrugr=[(.6, 0), (1.0, .9), (1.7, 0)]); h.set(pos=(.55, 5.05, 0), yaw=-16, lean=5, look=[(0, (-.38, 5, 1.6)), (2.6, (-.38, 5, 1.6)), (3.4, (0, 4, 1.24))], nod=[(2.5, 0), (2.8, 8), (3.2, 0)], tilt=[(2, 0), (3, 6)])
     m.say(vo('m6'), .5); h.say(vo('h7'), 2.4); m.expr(smile=[(0, .3), (1.5, .35), (3.6, .9)], browUp=[(.4, 0), (.8, .8), (1.8, 0)]); h.expr(happy=[(2.3, 0), (2.7, 1)], smile=1); m.hands('r', [(0, (-.62, 4.56, .985), (.1, -1, -.05), (0, 0, -1))]); m.hands('l', [(0, (-.16, 4.60, .985), (.2, -1, -.05), (0, 0, -1))]); h.hands('r', [(0, (.36, 4.52, .985), (0, -1, -.05), (0, 0, -1))], curl=.1); st.bake(); st.area((-1.5, 2.9, 2.4), (0, 4.9, 1.45), 30, 1.0, (1, .9, .8)); st.cam([(0, (.05, 2.95, 1.50), (.08, 4.9, 1.46), 44), (5, (.09, 3.12, 1.50), (.08, 4.9, 1.47), 46)], fstop=2.2, focus=[(0, (.08, 4.85, 1.5))])
 # ------------------------------------------------------------------------------ build + test
-@shot('12a', 4, 2)
+@shot('12a', 4, 1)
 def s12a(st):
     looks.lab(st, 'day', key=.7); M = kit.mats(); R = lab_arms(st); paths = []; TB = V((-.6, -4.2, .95)); kit.part('Bn', lambda r: (r.box((-.6, -4.2, .88), (2.6, 1.5, .08), M['black'], '', .01), r.box((-.6, -4.2, .42), (2.0, 1.0, .84), M['graph'], '', .02), r.cyl((-.6, -4.2, .92), (-.6, -4.2, .985), .13, M['graph'], '', 40), *[r.box((-1.55 + i * .13, -4.5, .935), (.09, .09, .02), M['grey'], '', .004) for i in range(5)])); f, rot, P = kit.firefly('FA'); f.location = TB + V((0, 0, .065)); f.scale = (1.9,) * 3
     for k, (x, y, rz, c) in enumerate(((-1.75, -3.75, 0, 'orange'), (.55, -3.75, 0, 'white'), (-.6, -3.4, 0, 'orange'))):
@@ -221,7 +231,7 @@ def s12a(st):
         def pth(t, k=k, a0=tgt0, b0=far): u = ((t * .62 + k * .37) % 1); e = ease(u / .35) if u < .5 else 1 - ease((u - .5) / .35); p = b0.lerp(a0, e); p.z += .16 * math.sin(math.pi * e); return p
         kit.arm_anim(st, a, pth); paths.append(pth)
     sparks(st, lambda t: TB + V((.10, 0, .08)), 1.2, 3.6, 90, 6, .96); l = st.point(tuple(TB + V((.1, -.05, .14))), 0, (.75, .86, 1), .01); animate(l.data, 'energy', 0, lambda t: (7 * abs(math.sin(t * 71) * math.sin(t * 43)) if t > 1.2 else 0), 4); st.area((-1.9, -5.6, 2.3), tuple(TB), 24, .8, (1, .92, .84)); st.cam([(0, (-1.35, -5.75, 1.40), tuple(TB + V((0, 0, .13))), 42), (4, (-.35, -5.70, 1.30), tuple(TB + V((0, 0, .12))), 48)], fstop=2.8, focus=[(0, tuple(TB + V((0, -.05, .08))))], shake=.25)
-@shot('12b', 3, 2)
+@shot('12b', 3, 1)
 def s12b(st):
     looks.lab(st, 'day', key=.55); M = kit.mats(); f, rot, P = kit.firefly('FA'); f.location = (0, 4, 1.0); f.scale = (1.6,) * 3; sp = lambda t: 60 * max(0, t - .4) ** 2 * .5
     for i, b in enumerate(rot): animate(b, 'rotation_euler', 2, lambda t, i=i: (1 if i % 2 else -1) * sp(t), 3)
@@ -229,7 +239,7 @@ def s12b(st):
     for fr, v in ((1, .3), (14, .5), (20, 14), (24, 5), (34, 18)): b.default_value = v; b.keyframe_insert('default_value', frame=fr)
     l = st.point((0, 3.97, 1.05), 0, (1, .6, .25), .03); animate(l.data, 'energy', 0, lambda t: float(np.interp(t * 24, [1, 14, 20, 24, 34], [0, .05, 2.0, .8, 2.6])), 3); animate(f, 'location', 2, lambda t: 1.0 + .03 * ease((t - 1.9) / 1.0) + (.0015 * math.sin(t * 70) if t > .8 else 0), 3); st.area((-.7, 3.2, 1.8), (0, 4, 1), 7, .4, (.9, .95, 1)); st.cam([(0, (.34, 3.42, 1.19), (0, 4, 1.01), 60), (3, (.18, 3.36, 1.14), (0, 4, 1.02), 62)], fstop=3.5, focus=[(0, (0, 3.95, 1.01))], shake=.2)
 def palmff(st, m, t1=9e9, scale=1.0): pass
-@shot('12c', 3, 2)
+@shot('12c', 3, 1)
 def s12c(st):
     looks.lab(st, 'day', key=.4); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.25,) * 3; m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.35, 5.0, 0), yaw=14, lean=4, look=(-.05, 4.55, 1.36)); h.set(pos=(.45, 5.1, 0), yaw=-22, lean=8, look=(-.05, 4.55, 1.36), tilt=5); m.hands('l', [(0, (-.17, 4.62, 1.27), (.55, -.9, .06), (0, 0, 1)), (3, (-.17, 4.62, 1.31), (.55, -.9, .06), (0, 0, 1))], curl=.14, pole=(.5, .6, -1)); m.expr(smile=[(0, .3), (2.2, .8)], browUp=.4, eyewide=.3); h.expr(wide=.8, smile=.8); st.bake(); W = m.world['hand_l']; d, n, x = m.hf['l']; pa = lambda t: W[max(0, min(72, int(round(t * 24))))][0] + W[max(0, min(72, int(round(t * 24))))][1] @ (d * .105 + n * .058); ff_anim(st, f, rot, lambda t: tuple(pa(t))); follow_light(st, pa, 3.0, dz=.05); st.area((-1.6, 3.3, 2.3), (0, 4.9, 1.5), 16, .9, (1, .9, .8)); st.cam([(0, (.16, 3.52, 1.47), (.0, 4.8, 1.45), 48), (3, (.13, 3.62, 1.47), (.0, 4.8, 1.46), 50)], fstop=2.0, focus=[(0, (-.15, 4.75, 1.5))])
 def bonk(t):
@@ -237,14 +247,23 @@ def bonk(t):
     k = [(0, (-.05, 4.52, 1.36)), (1.6, (-.05, 4.52, 1.36)), (2.3, (0, 4.4, 1.62)), (2.8, (-.25, 4.35, 1.75)), (3.2, (-.75, 4.3, 1.95)), (3.6, (-.95, 4.7, 1.75)), (3.95, (-.55, 4.25, 1.45)), (4.3, (.10, 4.1, 1.95)), (4.65, (.95, 4.2, 2.05)), (4.95, (1.05, 4.6, 1.80)), (5.2, (.62, 4.97, 1.650)), (99, (.62, 4.97, 1.632))]
     from scipy.interpolate import PchipInterpolator
     T_ = np.array([a[0] for a in k]); X = np.array([a[1] for a in k]); return V(PchipInterpolator(T_, X)(min(t, 98)))
-@shot('13a', 6, 2)
+@shot('13a', 6, 1)
 def s13a(st):
     looks.lab(st, 'day', key=.6); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; m = st.cast('Man'); h = st.cast('HAMUDI'); L_ = [(0.0, (-.05, 4.52, 1.36))] + [(t, tuple(bonk(t))) for t in np.arange(1.6, 5.1, .22)]; m.set(pos=(-.52, 5.0, 0), yaw=12, look=L_ + [(5.5, (.6, 5, 1.65))], crouch=[(0, .01), (3.2, .01), (3.6, .13), (4.2, .02)], lean=[(3.2, 2), (3.6, 14), (4.3, 2)]); h.set(pos=(.60, 5.0, 0), yaw=-8, look=L_ + [(5.2, (.6, 4, 1.8))], nod=[(5.12, 0), (5.25, 16), (5.7, -2), (6, 0)], tilt=[(5.12, 0), (5.25, 8), (5.8, 0)], crouch=[(5.12, .01), (5.27, .05), (5.7, .01)])
     m.hands('l', [(0, (-.17, 4.62, 1.25), (.5, -.9, .06), (0, 0, 1)), (1.7, (-.17, 4.62, 1.25), (.5, -.9, .06), (0, 0, 1)), (2.6, (-.12, 4.6, 1.10), (.5, -.9, .1), (0, 0, 1)), (3.15, (-.2, 4.62, 1.30), (.3, -.6, .8), (0, -1, 0)), (3.55, (-.40, 4.72, 1.62), (-.2, -.2, 1), (0, -1, .2)), (4.3, (-.2, 4.6, 1.25), (.5, -.7, .4), (0, -1, 0)), (6, (-.15, 4.6, 1.30), (.6, -.7, .4), (0, -.6, 1))], curl=[(0, .12), (3.2, .1)]); m.hands('r', [(3.0, None), (3.55, (-.72, 4.70, 1.64), (.2, -.2, 1), (0, -1, .2)), (4.4, (-.85, 4.62, 1.2), (0, -1, .4), (0, 0, -1)), (5.5, None)], curl=.1); m.say(vo('m7'), .4); m.expr(smile=[(0, .4), (2.8, .3), (3.2, 0), (5.3, 0), (5.8, .7)], open=[(3.0, 0), (3.3, .45), (5.1, .15), (5.35, .55), (6, .2)], browUp=[(2.6, 0), (3.2, 1.2)], eyewide=[(2.6, 0), (3.2, .9)]); h.expr(wide=[(2.6, .3), (3.4, 1), (5.15, 1), (5.25, 0)], flat=[(5.5, 0), (5.9, 1)], smile=[(0, 1), (3, 0)]); h.blinks = [5.25]
     st.bake(); ff_anim(st, f, rot, bonk, lambda t: (.35 * math.sin(t * 17), .35 * math.cos(t * 13), 0) if 1.9 < t < 5.2 else (0, 0, 0)); follow_light(st, bonk, 3.2); st.area((-1.6, 2.7, 2.6), (0, 4.9, 1.4), 45, 1.2, (1, .9, .8)); st.cam([(0, (.20, 2.05, 1.58), (0, 4.8, 1.48), 36), (6, (.10, 2.25, 1.56), (.10, 4.8, 1.52), 38)], fstop=2.8, focus=[(0, (0, 4.75, 1.5))], shake=.6)
-@shot('13b', 4, 2)
+def on_head(st, h, f, rot, slip=99, base=None):
+    """drone lies on HAMUDI's head: rigid contact, crooked, rotors run out, slides a little at `slip`"""
+    W = h.world['head']; f.rotation_mode = 'QUATERNION'; top = base or HEAD_TOP; sl = lambda t: ease((t - slip) / .22)
+    def at(t): i = min(len(W) - 1, int(round(t * FPS))); return W[i]
+    def loc(t): p, G = at(t); return tuple(p + G @ (V(top) - h.H['head'] + V((.012 * sl(t), -.020 * sl(t), -.0035 * sl(t)))))
+    def q(t): p, G = at(t); return tuple((G @ (Matrix.Rotation(math.radians(-9 - 5 * sl(t)), 3, 'Y') @ Matrix.Rotation(math.radians(7 + 9 * sl(t)), 3, 'X') @ Matrix.Rotation(.5 + .12 * sl(t), 3, 'Z'))).to_quaternion())
+    animate(f, 'location', None, loc, st.dur); animate(f, 'rotation_quaternion', None, q, st.dur)
+    for i, b in enumerate(rot): animate(b, 'rotation_euler', 2, lambda t, i=i: (1 if i % 2 else -1) * (9 * (1 - math.exp(-min(t, 9) * 1.3)) + (1.2 * ease((t - slip - .1) / .35) if i == 1 else 0)), st.dur)
+HEAD_TOP = (0, .004, 1.635)
+@shot('13b', 4, 1)
 def s13b(st):
-    looks.lab(st, 'day', key=.6); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; h = st.cast('HAMUDI'); m = st.cast('Man'); m.set(pos=(-.40, 5.15, 0), yaw=40, look=(.6, 5, 1.65)); m.expr(smile=[(0, .3), (2.2, .4), (3, 1)], press=[(0, .6), (2.4, .4), (2.8, 0)], open=[(2.6, 0), (3, .3)]); h.set(pos=(.60, 5.0, 0), yaw=-10, look=[(0, (.55, 3, 1.5)), (2.6, (.55, 3, 1.5)), (3.2, (.4, 4.0, 2.2))]); h.expr(flat=1, smile=0); h.blinks = [.35, 2.55]; h.say(vo('h8'), .6); st.bake(); c = V((.60, 4.985, 1.640)); ff_anim(st, f, rot, lambda t: c + V((0, 0, .003 * math.sin(t * 40))), lambda t: (.16 + .05 * math.sin(t * 9), .1, t * 1.8), 30); l = st.point(tuple(c + V((0, -.03, .06))), 1.6, (1, .6, .25), .03); st.area((-.9, 3.1, 2.3), (.5, 5, 1.5), 26, .9, (1, .9, .8)); st.cam([(0, (.48, 3.42, 1.55), (.50, 5.0, 1.53), 52), (4, (.50, 3.60, 1.55), (.50, 5.0, 1.55), 54)], fstop=2.0, focus=[(0, (.6, 4.88, 1.52))])
+    looks.lab(st, 'day', key=.6); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; h = st.cast('HAMUDI'); m = st.cast('Man'); m.set(pos=(-.40, 5.15, 0), yaw=40, look=(.6, 5, 1.65)); m.expr(smile=[(0, .3), (2.2, .4), (3, 1)], press=[(0, .6), (2.4, .4), (2.8, 0)], open=[(2.6, 0), (3, .3)]); h.set(pos=(.60, 5.0, 0), yaw=-10, look=[(0, (.50, 3, 1.55)), (1.18, (.50, 3, 1.55)), (1.36, (.54, 3.6, 1.95)), (1.62, (.54, 3.6, 1.95)), (1.80, (.50, 3, 1.55))], nod=[(2.62, 0), (2.8, 3), (3.1, 0)]); h.expr(flat=1, smile=0); h.blinks = [.35, 3.05]; h.say(vo('h8'), .6); st.bake(); on_head(st, h, f, rot, 1.42); l = st.point((.60, 4.95, 1.70), 1.6, (1, .6, .25), .03); l.visible_glossy = False; st.area((-.9, 3.1, 2.3), (.5, 5, 1.5), 26, .9, (1, .9, .8)); st.cam([(0, (.48, 3.42, 1.55), (.50, 5.0, 1.53), 52), (4, (.50, 3.60, 1.55), (.50, 5.0, 1.55), 54)], fstop=2.0, focus=[(0, (.6, 4.88, 1.52))])
 def banana():
     M = kit.mats(); r0 = kit.empty('Ban'); pts = [V((.085 * math.cos(a) , 0, .085 * math.sin(a) - .060)) for a in np.linspace(.35, 2.55, 11)]; rad = [.006, .013, .0165, .018, .0185, .0185, .018, .017, .014, .008, .005]
     v, f = [], []; n = 10; pp = [V(np.array([np.interp(u, np.linspace(0, 1, 11), [p[k] for p in pts]) for k in range(3)])) for u in np.linspace(0, 1, 31)]; rr = np.interp(np.linspace(0, 1, 31), np.linspace(0, 1, 11), rad)
@@ -253,7 +272,7 @@ def banana():
         for q in range(n): a = 2 * math.pi * q / n; c_ = 1 + .05 * math.cos(5 * a); v.append(p + (u_ * math.cos(a) + w_ * math.sin(a)) * rr[i] * c_)
     f = [[i * n + q, i * n + (q + 1) % n, (i + 1) * n + (q + 1) % n, (i + 1) * n + q] for i in range(30) for q in range(n)] + [list(range(n))[::-1], [30 * n + q for q in range(n)]]
     o = human.new_mesh('BanB', v, f, M['skin']); o.data.materials.append(M['walnut']); [setattr(p, 'material_index', 1) for i, p in enumerate(o.data.polygons) if i < 2 * n or i >= 28 * n]; o.parent = r0; return r0
-@shot('14', 10, 2)
+@shot('14', 10, 1)
 def s14(st):
     looks.lab(st, 'day', key=.75); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; f.location = (-.30, 4.45, 1.02); f.rotation_euler = (.5, .1, .3); m = st.cast('Man'); h = st.cast('HAMUDI'); w = (-.30, 4.45, 1.05)
     m.set(pos=(-.42, 5.05, 0), yaw=6, lean=[(0, 17), (4.2, 17), (5.0, 6), (9, 6)], look=[(0, w), (3.9, w), (4.5, (-.12, 4.6, 1.27)), (6.0, (-.12, 4.6, 1.27)), (6.5, (.55, 4.9, 1.5)), (8.2, (.55, 4.9, 1.5)), (8.8, (-.12, 4.6, 1.27))], nod=[(8.4, 0), (8.9, 5)]); h.set(pos=(.58, 5.0, 0), yaw=-22, look=[(0, w), (1.7, (.0, 4.7, 1.15)), (3.6, (-.42, 5, 1.55)), (10, (-.42, 5, 1.55))], tilt=[(6.6, 0), (7.4, 8)], lean=[(1.6, 2), (2.8, 9), (3.8, 2)])
@@ -268,10 +287,10 @@ def s14(st):
     animate(b, 'location', None, bl, 10); animate(b, 'rotation_euler', None, lambda t: (math.radians(90 - 60 * ease((t - 3.8) / .8)), math.radians(0), math.radians(-60 + 25 * ease((t - 3.2) / .5))), 10); st.point((-.30, 4.42, 1.10), .9, (1, .6, .25), .03); st.area((-1.5, 2.8, 2.6), (0, 4.9, 1.3), 42, 1.2, (1, .92, .84)); st.cam([(0, (.32, 2.62, 1.55), (.02, 4.75, 1.33), 40), (10, (.20, 2.92, 1.53), (.02, 4.75, 1.37), 42)], fstop=2.5, focus=[(0, (-.1, 4.68, 1.35))])
 def dance(t):
     k = ease(t / 2.0); a = 1.05 * (t - 1.4) if t > 1.4 else 0; e = ease((t - 1.4) / 2); r = .62 * e; return V((.02 + r * math.sin(a), 4.50 - .1 * k + .42 * e * (math.cos(a) - 1) * .8 + .15 * e, 1.34 + .45 * k + .13 * e * math.sin(a * 2.0)))
-@shot('15a', 6, 2)
+@shot('15a', 6, 1)
 def s15a(st):
     looks.lab(st, 'dusk', key=.13); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; m = st.cast('Man'); h = st.cast('HAMUDI'); L_ = [(t, tuple(dance(t))) for t in np.arange(0, 6.1, .25)]; m.set(pos=(-.42, 5.05, 0), yaw=12, look=L_, lean=[(0, 5), (2, -1)]); h.set(pos=(.50, 5.1, 0), yaw=-14, look=L_, tilt=[(1, 0), (4, 6)]); m.hands('l', [(0, (-.08, 4.62, 1.23), (.4, -.9, .05), (0, 0, 1)), (1.5, (-.08, 4.60, 1.26), (.4, -.9, .05), (0, 0, 1)), (4, (-.12, 4.62, 1.12), (.4, -.9, .05), (0, 0, 1))], curl=.14, pole=(.5, .6, -1)); m.say(vo('m10'), 3.3); m.expr(smile=[(.5, .1), (3, .6), (6, .85)], browIn=[(1, 0), (2.5, .5)], eyewide=[(0, 0), (1, .35)], part=.2); h.expr(wide=[(.5, 0), (1.5, .9)], smile=[(0, .3), (2, 1)]); st.bake(); ff_anim(st, f, rot, dance); follow_light(st, dance, 26.0); st.area((-1.6, 2.6, 2.4), (0, 5, 1.4), 26, 1.6, (1, .80, .64)); st.cam([(0, (.32, 2.35, 1.50), (.03, 4.8, 1.45), 38), (6, (.02, 2.0, 1.42), (.03, 4.8, 1.55), 36)], fstop=2.0, focus=[(0, (0, 4.85, 1.5))]); st.expo = .5
-@shot('15b', 4, 2)
+@shot('15b', 4, 1)
 def s15b(st):
     looks.lab(st, 'dusk', key=.11); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; h = st.cast('HAMUDI'); m = st.cast('Man'); g = lambda t: V((.10 + .22 * math.sin(t * .9), 4.32, 1.62 + .06 * math.sin(t * 1.7))); L_ = [(t, tuple(g(t))) for t in np.arange(0, 4.1, .25)]; h.set(pos=(.42, 5.0, 0), yaw=-20, look=L_, tilt=4); m.set(pos=(-.30, 5.15, 0), yaw=16, look=L_[:8] + [(2.6, (.4, 4.95, 1.52)), (4, (.4, 4.95, 1.52))]); m.expr(smile=[(0, .7), (3, 1)], browIn=.4); h.expr(wide=.6, smile=1, happy=[(2.7, 0), (3.1, 1)]); st.bake(); ff_anim(st, f, rot, g); follow_light(st, g, 12.0); st.area((-1.1, 3.0, 2.2), (0, 5, 1.5), 15, 1.2, (1, .80, .64)); st.cam([(0, (.10, 3.35, 1.55), (.06, 4.95, 1.54), 48), (4, (.13, 3.45, 1.55), (.06, 4.95, 1.54), 50)], fstop=1.8, focus=[(0, (.1, 4.92, 1.55))]); st.expo = .5
 # ------------------------------------------------------------------------------ game night
@@ -289,21 +308,21 @@ def pads(st, a, x, y, col, z=.80, wob_=1.0, rx=None):
     return c
 def padobj(st, c, col, rollf=None): kit.mats(); p = kit.controller(kit.M[col], 'Pad' + col); animate(p, 'location', None, lambda t: tuple(c(t)), st.dur); animate(p, 'rotation_euler', None, lambda t: (math.radians(22), (rollf(t) if rollf else .12 * math.sin(t * 2.1)), 0), st.dur); return p
 def couch(st, tm='night'): looks.lounge(st, tm, lamps=1.3, fill=1.0); st.area((-1.5, -2.4, 2.5), (-.3, .5, 1.1), 26, 1.3, (1, .80, .66)); st.area((1.9, -2.2, 2.2), (.4, .5, 1.1), 11, 1.3, (.62, .70, 1)); [setattr(bpy.data.objects[n], 'hide_render', False) for n in ()]
-@shot('16a', 5, 2)
+@shot('16a', 5, 1)
 def s16a(st):
     couch(st); tv(st, 'game', 60); m = st.cast('Man'); h = st.cast('HAMUDI'); sit(m, -.52); sit(h, .50); ln = [(0, 0), (.8, 12), (1.7, -10), (2.6, 13), (3.6, -8), (5, 9)]; m.set(side=ln, look=(0, -3.8, 1.4), lean=[(0, 6), (5, 14)]); h.set(side=[(t, -a * .35) for t, a in ln], look=(0, -3.8, 1.4), lean=4, tilt=[(0, 0), (2, 5), (4, -4)]); c1 = pads(st, m, -.52, .02, 'white'); c2 = pads(st, h, .50, .06, 'orange'); st.bake(); padobj(st, c1, 'white', lambda t: math.radians(Track(ln)(t) * 1.4)); padobj(st, c2, 'orange'); st.cam([(0, (.65, 3.35, 1.72), (-.05, -3.8, 1.18), 29), (5, (.25, 3.0, 1.66), (0, -3.8, 1.22), 31)], fstop=2.8, focus=[(0, (0, .6, 1.2)), (1.4, (0, .6, 1.2)), (2.4, (0, -3.8, 1.3))]); st.expo = .3
-@shot('16b', 5, 2)
+@shot('16b', 5, 1)
 def s16b(st):
     couch(st); tv(st, 'game', 118); m = st.cast('Man'); h = st.cast('HAMUDI'); sit(m, -.52); sit(h, .50); ln = [(0, 6), (.6, -10), (1.4, 14), (2.2, 4), (5, 0)]; m.set(side=ln, look=[(0, (0, -3.8, 1.4)), (2.3, (0, -3.8, 1.4)), (2.7, (.5, .3, 1.15)), (4.4, (.5, .3, 1.15)), (4.8, (0, -3.8, 1.4))], lean=[(0, 14), (2.2, 16), (3, 4)]); h.set(side=[(0, 0), (1, -3), (3, 2)], look=[(0, (0, -3.8, 1.4)), (3.0, (0, -3.8, 1.4)), (3.5, (-.5, .35, 1.25))], lean=2); c1 = pads(st, m, -.52, .02, 'white'); c2 = pads(st, h, .50, .06, 'orange')
     m.say(vo('m11'), .5); m.say(vo('m12'), 2.6); m.expr(browDn=[(0, .4), (2.2, .3), (2.8, .7), (4.2, .3)], wide=[(0, .4), (1.6, .3), (2.2, 0)], eyewide=[(0, .4), (1.6, .4), (2.4, 0)], smile=[(3.6, 0), (4.6, .5)]); h.expr(smile=1, happy=[(3.4, 0), (3.8, 1)]); st.bake(); padobj(st, c1, 'white', lambda t: math.radians(Track(ln)(t) * 1.4)); padobj(st, c2, 'orange'); st.cam([(0, (.22, -2.05, 1.12), (-.02, .55, .98), 35), (5, (.10, -1.85, 1.12), (-.02, .55, 1.0), 36)], fstop=2.2, focus=[(0, (0, .42, 1.1))]); st.expo = .35
-@shot('17a', 4, 2)
+@shot('17a', 4, 1)
 def s17a(st):
     couch(st); tv(st, 'game', 180); m = st.cast('Man'); h = st.cast('HAMUDI'); sit(m, -.52); sit(h, .50, yaw=-6); m.set(look=(.5, .3, 1.2), lean=5); h.set(look=[(0, (-.45, .30, 1.27)), (3.0, (-.45, .30, 1.27)), (3.5, (0, -3.8, 1.4))], tilt=[(0, 0), (.6, 10), (2.0, 4), (2.6, 10)], lean=[(0, 2), (1.2, 7)]); c1 = pads(st, m, -.52, .02, 'white', wob_=.4); c2 = pads(st, h, .50, .06, 'orange'); h.say(vo('h10'), .5); h.expr(smile=1, happy=[(2.7, 0), (3.1, 1)]); m.expr(browUp=.8, press=.5); st.bake(); padobj(st, c1, 'white'); padobj(st, c2, 'orange'); st.cam([(0, (.05, -1.05, 1.18), (.42, .5, 1.08), 47), (4, (.08, -.95, 1.18), (.42, .5, 1.10), 49)], fstop=2.0, focus=[(0, (.46, .36, 1.18))]); st.expo = .35
-@shot('17b', 6, 2)
+@shot('17b', 6, 1)
 def s17b(st):
     couch(st); tv(st, 'game', 205); m = st.cast('Man'); h = st.cast('HAMUDI'); sit(m, -.52); sit(h, .50); m.set(look=[(0, (.5, .3, 1.2)), (.8, (0, -3.8, 1.4)), (6, (0, -3.8, 1.4))], lean=[(0, 5), (1.5, 10)], side=[(1.4, 0), (2.2, -7), (4.2, -11), (6, -8)]); c1 = pads(st, m, -.52, .02, 'white'); c2 = pads(st, h, .50, .06, 'orange', wob_=.5)
     m.hands('l', [(.9, tuple(c1(.9) + V((.115, .045, -.02))), (-.45, -.85, .1), (-.85, .1, .35)), (1.7, (-.33, .06, 1.10), (-.12, -.10, 1), (-1, 0, 0)), (6, (-.36, .02, 1.09), (-.12, -.25, 1), (-1, 0, 0))], curl=[(.9, .5), (1.6, .03)], pole=(.6, .6, -.8)); h.set(look=[(0, (0, -3.8, 1.4)), (2.2, (0, -3.8, 1.4)), (2.9, (-.42, .1, 1.24)), (6, (-.42, .1, 1.24))], lean=[(2.2, 2), (3.4, 26), (6, 28)], side=[(2.4, 0), (3.6, -9), (6, -11)], twist=[(2.4, 0), (3.6, -20)], tilt=[(2.8, 0), (3.8, 12), (4.8, 15)]); h.expr(smile=1, wide=[(3, 0), (3.6, .8)], happy=[(4.6, 0), (5.0, 1)]); m.expr(press=[(1, 0), (1.6, .7), (4.6, .3)], squint=.3, smile=[(4.4, 0), (5.6, .8)]); st.bake(); padobj(st, c1, 'white'); padobj(st, c2, 'orange'); st.cam([(0, (.12, -1.95, 1.12), (0, .55, 1.0), 37), (6, (.02, -1.78, 1.12), (-.05, .55, 1.03), 39)], fstop=2.2, focus=[(0, (-.1, .35, 1.12))]); st.expo = .35
-@shot('18', 10, 2)
+@shot('18', 10, 1)
 def s18(st):
     couch(st); tv(st, 'win'); m = st.cast('Man'); h = st.cast('HAMUDI'); sit(m, -.62); bt = lambda t: 2 * math.pi * 1.0 * t; e = lambda t: ease(t / .5) * (1 - ease((t - 5.0) / .6))
     ts = np.arange(0, 10.01, .125); h.set(pos=(.62, -.28, 0), yaw=[(t, -8 + 16 * math.sin(bt(t) / 2) * e(t)) for t in ts], side=[(t, 9 * math.sin(bt(t)) * e(t)) for t in ts], shift=[(t, .055 * math.sin(bt(t)) * e(t)) for t in ts], crouch=[(t, .012 + .05 * (.5 + .5 * math.cos(2 * bt(t))) * e(t)) for t in ts], tilt=[(t, 9 * math.sin(bt(t) + .7) * e(t)) for t in ts], look=[(0, (0, -3, 1.5)), (5.0, (0, -3, 1.5)), (5.7, (-.6, .4, 1.2))])
@@ -312,26 +331,26 @@ def s18(st):
 # ------------------------------------------------------------------------------ the glass case, night
 CS = V((-5.6, 9, .94))
 def night_lab(st, k=.05): looks.lab(st, 'night', key=k); p = proto_at(st, tuple(CS), 0); st.spot(tuple(CS + V((0, -.25, .60))), tuple(CS + V((0, -.02, .1))), 6.5, 95, (1, .74, .46), .05); [setattr(st.area(tuple(CS + V((x, -.30, .10))), tuple(CS + V((x, -1.0, .64))), 3.4, .30, (1, .76, .50)), 'visible_glossy', False) for x in (-.24, .24)]; st.area((-8.2, 9.6, 3.0), (-5.5, 8, 1.5), 26, 1.4, (.50, .66, 1)); return p
-@shot('19a', 6, 2)
+@shot('19a', 6, 1)
 def s19a(st):
     p = night_lab(st, .055); proto_face(p, lambda t: (1, 0), 6); m = st.cast('Man'); m.walk([(-2.2, 4.4), (-4.4, 6.6), (-5.45, 7.85)], 0, 5.2, .60); m.set(look=(-5.6, 9, 1.2)); st.bake(); st.area((-7.6, 6, 3.2), (-5, 8, 1.2), 5, 1.5, (.5, .66, 1)); st.cam([(0, (-6.85, 5.2, 1.60), (-5.15, 8.7, 1.32), 32), (6, (-6.60, 6.25, 1.48), (-5.40, 8.9, 1.30), 34)], fstop=2.2, focus=[(0, (-5.6, 8.9, 1.2))]); st.expo = .9
-@shot('19b', 4, 3)
+@shot('19b', 4, 1)
 def s19b(st):
     p = night_lab(st); proto_face(p, lambda t: (1, 0), 4); m = st.cast('Man'); m.set(pos=(-5.45, 8.05, 0), yaw=176, look=[(0, tuple(CS + V((0, 0, .24)))), (2, tuple(CS + V((0, 0, .10)))), (4, tuple(CS + V((0, 0, .26))))], lean=10, tilt=3); m.expr(smile=[(0, .1), (3, .5)], browIn=[(0, .2), (2.5, .5)]); st.bake(); st.area((-6.9, 8.3, 2.2), (-5.5, 8.1, 1.6), 3.2, .7, (.55, .7, 1)); st.cam([(0, (-5.92, 9.75, 1.42), (-5.52, 8.3, 1.42), 42), (4, (-5.80, 9.72, 1.45), (-5.50, 8.3, 1.44), 44)], fstop=1.8, focus=[(0, (-5.48, 8.2, 1.58))]); st.expo = .9
-@shot('20', 10, 2)
+@shot('20', 10, 1)
 def s20(st):
     p = night_lab(st); proto_face(p, lambda t: (1, 0), 10); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-5.92, 8.02, 0), yaw=172, look=[(0, tuple(CS + V((0, 0, .2)))), (4.4, tuple(CS + V((0, 0, .2)))), (5.0, (-5.05, 8.1, 1.52)), (7.4, (-5.05, 8.1, 1.52)), (8.0, tuple(CS + V((0, 0, .2))))], lean=7, nod=[(7.2, 0), (7.6, 6), (8, 0)]); h.walk([(-3.3, 6.3), (-5.08, 7.98)], 0, 2.6, .5); h.set(yaw=[(2.0, 0), (2.9, 37)], look=[(0, tuple(CS + V((0, 0, .2)))), (4.2, tuple(CS + V((0, 0, .2)))), (5.4, (-5.9, 8.1, 1.6)), (8.6, (-5.9, 8.1, 1.6)), (9.2, tuple(CS + V((0, 0, .2))))], lean=[(2.4, 0), (3.4, 9)], tilt=[(2.8, 0), (3.6, -9), (6, 4)]); h.say(vo('h12'), 2.9); m.say(vo('m14'), 5.0); m.expr(smile=[(0, .2), (5, .3), (6.5, .7), (9.5, .5)], browUp=[(5, 0), (5.6, .6), (6.6, 0)]); h.expr(wide=[(2.8, 0), (3.2, .5), (4.6, 0)], smile=[(0, .3), (6, .3), (8.8, 0)], sad=[(8.2, 0), (8.9, .45)]); st.bake(); st.area((-6.9, 8.4, 2.4), (-5.6, 8, 1.5), 4.5, .9, (.55, .7, 1)); st.area((-3.9, 8.9, 2.3), (-5.2, 8, 1.5), 3.0, .8, (.55, .7, 1)); st.cam([(0, (-5.60, 10.75, 1.48), (-5.50, 8.2, 1.42), 38), (10, (-5.50, 10.35, 1.50), (-5.50, 8.2, 1.45), 39)], fstop=2.0, focus=[(0, (-5.6, 8.2, 1.5))]); st.expo = .9
-@shot('21a', 4, 2)
+@shot('21a', 4, 1)
 def s21a(st):
     p = night_lab(st); proto_face(p, lambda t: (1, 0), 4); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-5.92, 8.02, 0), yaw=172, look=tuple(CS + V((0, 0, .2)))); h.set(pos=(-5.08, 7.98, 0), yaw=188, look=[(0, tuple(CS + V((0, 0, .2)))), (.6, tuple(CS + V((0, 0, .2)))), (1.3, (-5.9, 8.1, 1.62))], tilt=[(.6, 0), (1.6, 7)]); h.expr(sad=[(0, .45), (3.5, .6)], smile=0); h.say(vo('h13'), 1.2); st.bake(); st.area((-3.9, 8.9, 2.3), (-5.2, 8, 1.5), 4.0, .8, (.55, .7, 1)); st.cam([(0, (-5.62, 9.32, 1.50), (-5.08, 8.0, 1.49), 50), (4, (-5.60, 9.24, 1.50), (-5.08, 8.0, 1.50), 53)], fstop=1.8, focus=[(0, (-5.10, 8.1, 1.51))]); st.expo = .9
-@shot('21b', 6, 2)
+@shot('21b', 6, 1)
 def s21b(st):
     p = night_lab(st); proto_face(p, lambda t: (1, 0), 6); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-5.92, 8.02, 0), yaw=164, look=[(0, (-5.05, 8.2, 1.50)), (.9, (-5.05, 8.2, 1.5)), (1.6, tuple(CS + V((0, 0, .2)))), (3.6, tuple(CS + V((0, 0, .2)))), (4.4, (-5.05, 8.2, 1.52))], tilt=[(3.6, 0), (4.8, 5)]); h.set(pos=(-5.08, 7.98, 0), yaw=188, look=(-5.9, 8.1, 1.62)); m.say(vo('m15'), 1.7); m.expr(smile=[(0, .15), (2.2, .2), (4.0, .5), (5.4, .85)], browIn=[(1, .2), (2.8, .7), (5, .5)], browUp=[(4.4, 0), (5, .3)]); m.blinks = [1.5, 4.1]; st.bake(); st.area((-6.95, 8.5, 2.2), (-5.9, 8, 1.6), 3.4, .7, (.55, .7, 1)); st.cam([(0, (-5.42, 9.28, 1.56), (-5.90, 8.08, 1.57), 54), (6, (-5.46, 9.12, 1.57), (-5.90, 8.08, 1.585), 58)], fstop=1.8, focus=[(0, (-5.86, 8.17, 1.61))]); st.expo = .9
-@shot('22a', 5, 2)
+@shot('22a', 5, 1)
 def s22a(st):
     p = night_lab(st); proto_face(p, lambda t: (1, 0), 5); animate(p['ProtoArm'], 'rotation_euler', 1, lambda t: math.radians(-78), 5); p['ProtoFore'].rotation_euler.y = math.radians(-62); h = st.cast('HAMUDI'); h.set(pos=(-5.62, 8.02, 0), yaw=180, look=tuple(CS + V((0, 0, .2))), lean=6); h.hands('l', [(0, (-5.62, 8.40, 1.02), (0, .5, .8), (0, 1, .1)), (2.0, (-5.42, 8.525, 1.115), (0, .02, 1), (0, 1, 0)), (5, (-5.42, 8.525, 1.115), (0, .02, 1), (0, 1, 0))], curl=[(0, .3), (1.8, .03)], pole=(.8, .4, -1)); 
     h.hand['l'] = [(a, (b[0] + (0 if a else -.0), b[1], b[2]), c, d) for a, b, c, d in h.hand['l']]; st.bake(); st.area((-6.6, 8.2, 1.9), (-5.5, 8.6, 1.2), 2.4, .5, (.6, .74, 1)); st.cam([(0, (-5.98, 8.02, 1.40), (-5.52, 8.75, 1.18), 48), (5, (-5.90, 8.06, 1.36), (-5.50, 8.75, 1.18), 52)], fstop=2.2, focus=[(0, (-5.45, 8.6, 1.18)), (2.6, (-5.45, 8.6, 1.18)), (3.6, (-5.56, 8.93, 1.18))]); st.expo = .9
-@shot('22b', 5, 2)
+@shot('22b', 5, 1)
 def s22b(st):
     p = night_lab(st); proto_face(p, lambda t: (1, 0) if t < 2.6 else (1, 1), 5); l = st.point(tuple(CS + V((0, -.16, .28))), 0, (.35, .9, 1), .03); animate(l.data, 'energy', 0, lambda t: .35 if t > 2.6 else 0, 5); l.visible_glossy = False; h = st.cast('HAMUDI'); m = st.cast('Man'); m.set(pos=(-5.99, 7.9, 0), yaw=170, look=[(0, tuple(CS + V((0, 0, .2)))), (3, tuple(CS + V((0, 0, .2)))), (3.6, (-5.5, 8.1, 1.5))]); m.expr(smile=[(0, .4), (4, .9)]); h.set(pos=(-5.36, 8.02, 0), yaw=184, look=tuple(CS + V((0, 0, .27))), lean=10, tilt=[(2.6, 0), (3.4, 8)]); h.expr(sad=[(0, .5), (2.6, .4), (2.9, 0)], wide=[(2.6, 0), (2.8, 1), (3.6, .3)], smile=[(2.8, 0), (3.3, 1)], happy=[(3.9, 0), (4.3, 1)]); h.blinks = [1.2]; st.bake(); st.area((-3.9, 8.9, 2.3), (-5.4, 8, 1.5), 3.2, .8, (.55, .7, 1)); st.cam([(0, (-5.63, 9.80, 1.40), (-5.62, 8.3, 1.40), 40), (5, (-5.61, 9.68, 1.41), (-5.61, 8.3, 1.41), 42)], fstop=2.0, focus=[(0, (-5.5, 8.2, 1.48))]); st.expo = .9
 # ------------------------------------------------------------------------------ terrace
@@ -339,40 +358,40 @@ def terr(st, tm='dusk', h=.7): looks.ext(st, tm, h)
 DZ = -.09
 def tab():
     M = kit.mats(); r0 = kit.empty('Tab'); kit.part('TabB', lambda r: (r.box((0, 0, 0), (.22, .012, .15), M['black'], '', .005), r.box((0, -.0068, 0), (.205, .001, .135), robot.simple('TabS', color=(.01, .02, .03), rough=.1), '', 0), r.cyl((0, -.0070, 0), (0, -.0082, 0), .034, robot.emissive('BtnO', (1, .42, .08), 1.6), '', 32)), r0); return r0
-@shot('23a', 6, 2)
+@shot('23a', 6, 1)
 def s23a(st):
     terr(st); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.50, 10.35, DZ), yaw=[(0, 186), (6, 176)], look=[(0, (-40, 200, 10)), (3.6, (-40, 200, 10)), (4.3, (.5, 10.6, 1.4))]); h.set(pos=(.52, 10.30, DZ), yaw=176, look=[(0, (-30, 200, 6)), (1.0, (-30, 200, 6)), (1.6, (-.5, 10.5, 1.55)), (3.0, (-.5, 10.5, 1.55)), (3.6, (-20, 100, 0))]); h.say(vo('h14'), 1.2); h.expr(smile=1); m.say(vo('m16'), 4.3); m.hands('l', [(0, (-.72, 11.02, .925), (.2, 1, 0), (0, 0, -1))], curl=.35); st.bake(); st.cam([(0, (1.35, 6.4, 1.40), (-1.2, 22, 2.2), 27), (6, (.75, 7.2, 1.36), (-1.0, 22, 2.3), 29)], fstop=4, focus=[(0, (0, 10.3, 1.4))])
-@shot('23b', 4, 2)
+@shot('23b', 4, 1)
 def s23b(st):
     terr(st); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.50, 10.35, DZ), yaw=120, look=(.45, 10.5, 1.42)); h.set(pos=(.42, 10.40, DZ), yaw=-128 + 180 + 190, look=[(0, (-.25, 10.75, 1.12)), (1.0, (-.25, 10.75, 1.12)), (1.5, (-.5, 10.45, 1.55)), (4, (-.5, 10.45, 1.55))], tilt=[(1, 0), (2.0, 8)]); m.hands('r', [(0, (-.17, 10.60, 1.10), (.6, .6, .2), (.2, 0, 1))], curl=.35); h.hands('l', [(1.6, None), (2.4, (.22, 10.72, 1.20), (-.2, -.3, 1), (-.3, -.7, 0))], curl=.1, point=0); h.say(vo('h15'), 1.6); h.expr(wide=[(.9, 0), (1.3, 1)], smile=[(0, .8), (1.2, 0), (2.6, 1)]); m.expr(smile=.8); st.bake(); t = tab(); carry(st, t, m, 'r', (.10, .03, 0), (-60, 0, 60)); st.area((1.5, 12.0, 2.4), (.2, 10.4, 1.4), 16, 1.0, (1, .62, .42)); st.cam([(0, (-.98, 11.42, 1.45), (.36, 10.42, 1.38), 48), (4, (-.90, 11.36, 1.45), (.36, 10.42, 1.40), 51)], fstop=2.0, focus=[(0, (.36, 10.48, 1.45))])
-@shot('24a', 4, 2)
+@shot('24a', 4, 1)
 def s24a(st):
     terr(st); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.42, 10.25, DZ), yaw=160, look=(.0, 10.7, 1.1), lean=5); h.set(pos=(.48, 10.25, DZ), yaw=200, look=[(0, (.02, 10.7, 1.1)), (2.7, (.02, 10.7, 1.1)), (3.2, (0, 14, 3))], lean=7); B = V((.02, 10.66, 1.10)); m.hands('r', [(0, (-.02, 10.52, 1.030), (.35, .9, -.06), (0, 0, 1))], curl=.0, pole=(-.6, .5, -1)); h.hands('l', [(0, (.30, 10.55, 1.42), (-.6, .3, -.6), (-.3, .2, -.9)), (1.6, (.125, 10.59, 1.30), (-.45, .35, -.75), (-.6, 0, -.5)), (2.1, (.110, 10.602, 1.250), (-.45, .35, -.75), (-.6, 0, -.5)), (2.45, (.125, 10.59, 1.30), (-.45, .35, -.75), (-.6, 0, -.5)), (4, (.30, 10.5, 1.40), (-.5, .4, -.3), (-.5, 0, -.8))], curl=.5, point=1, pole=(.7, .3, -.6)); st.bake(); t = tab(); t.location = tuple(B); t.rotation_euler = (math.radians(-82), 0, math.radians(0)); W = m.world['hand_r']; animate(t, 'location', None, lambda q: tuple(B + (W[min(96, int(round(q * 24)))][0] - W[0][0])), 4); l = st.point(tuple(B + V((0, 0, .08))), 0, (1, .5, .15), .03); animate(l.data, 'energy', 0, lambda q: .25 + 2.4 * ease((q - 2.05) / .12) * (1 - .6 * ease((q - 2.3) / 1)), 4); st.area((1.3, 12.0, 2.3), (0, 10.5, 1.1), 13, .9, (1, .62, .42)); st.cam([(0, (-.38, 11.42, 1.62), (.05, 10.60, 1.13), 48), (4, (-.30, 11.36, 1.56), (.06, 10.60, 1.15), 52)], fstop=2.5, focus=[(0, (.05, 10.64, 1.12))], shake=.25)
 def ff_deck(st, n=26, t0=0):
     kit.mats(); import swarm
     for i in range(n):
         f, rot, P = kit.firefly(f'D{i}'); f.scale = (1.5,) * 3
-@shot('24b', 6, 3, swarm=dict(t0=0))
+@shot('24b', 6, 1, swarm=dict(t0=0))
 def s24b(st):
     terr(st, 'dusk', .5); m = st.cast('Man'); h = st.cast('HAMUDI'); u = lambda t: (-2 + t * .5, 9 + t * 3.2, 1.2 + 1.55 * t ** 1.1); m.set(pos=(-.55, 10.05, DZ), yaw=176, look=[(0, (-.5, 8.5, .4)), (1, (-.5, 12, 2)), (6, (-2, 30, 14))]); h.set(pos=(.50, 10.0, DZ), yaw=184, look=[(0, (.0, 8.5, .4)), (1, (0, 12, 2)), (6, (-2, 30, 13))]); st.bake(); l = st.point((0, 7.5, .6), 0, (1, .62, .28), .6); animate(l.data, 'energy', 0, lambda t: 6 * ease((t - .2) / .8) + 260 * ease((t - 2.4) / 2.6), 6); animate(l, 'location', None, lambda t: (0, 7.6 + .25 * t, .5 + 2.2 * ease((t - 2.4) / 3.6)), 6); st.cam([(0, (.55, 4.9, 1.25), (-.6, 14, 2.0), 25), (6, (.30, 5.2, 1.10), (-1.2, 14, 4.6), 23)], fstop=0)
-@shot('25', 10, 3, swarm=dict(t0=6))
+@shot('25', 10, 1, swarm=dict(t0=6))
 def s25(st):
     terr(st, 'dusk', 1.0); l = st.point((0, 11, 5), 2600, (1, .62, .28), 2.0); st.cam([(0, (74, 118, 2), (0, 40, 6), 26), (10, (92, 176, 34), (-4, 70, 16), 26)], fstop=0, shake=.4)
-@shot('26', 10, 3, swarm=dict(t0=16, form=(0.3, 4.6)))
+@shot('26', 10, 1, swarm=dict(t0=16, form=(0.3, 4.6)))
 def s26(st):
-    terr(st, 'dusk', .35); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.55, 10.25, DZ), yaw=182, look=(-6, 150, 38)); h.set(pos=(.50, 10.2, DZ), yaw=184, look=(-6, 150, 38), tilt=[(4, 0), (6, 8)]); h.hands('l', [(6.0, None), (7.0, (.02, 10.45, 1.62), (0, .1, 1), (0, 1, 0)), (7.5, (.12, 10.45, 1.60), (.35, .1, 1), (0, 1, 0)), (8.0, (.0, 10.45, 1.62), (-.3, .1, 1), (0, 1, 0)), (8.5, (.12, 10.45, 1.60), (.35, .1, 1), (0, 1, 0)), (9, (.0, 10.45, 1.62), (-.3, .1, 1), (0, 1, 0)), (9.5, (.10, 10.45, 1.60), (.3, .1, 1), (0, 1, 0))], curl=.06); st.bake(); l = st.point((-6, 150, 38), 90000, (1, .66, .34), 12); a = st.area((-1, 14, 6), (0, 10, 1.4), 26, 4, (1, .66, .34)); st.cam([(0, (.45, 6.3, 1.02), (-2.6, 60, 14.5), 25), (10, (.20, 7.0, 1.05), (-2.6, 60, 16.0), 27)], fstop=0)
+    terr(st, 'dusk', .35); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-1.02, 10.25, DZ), yaw=182, look=[(0, (-6, 150, 22)), (3.2, (-6, 150, 52)), (7.0, (-6, 150, 52)), (7.6, (.75, 10.2, 1.45)), (8.7, (.75, 10.2, 1.45)), (9.4, (-6, 150, 52))], side=[(0, 2), (3, -2), (6.5, -1), (8, 3)], shift=[(0, .02), (4, -.025), (8, .02)], breath=1.6); h.set(pos=(.86, 10.2, DZ), yaw=184, look=[(0, (-6, 150, 22)), (3.2, (-6, 150, 52))], tilt=[(4, 0), (5.6, 7), (8, -6), (9.6, 7)], side=[(5.8, 0), (6.9, 4), (8.2, -3), (9.6, 4)], lean=[(6, 0), (7, -3)]); h.hands('l', [(6.0, None), (6.7, (.62 + .10, 10.42, 1.70), (.25, .1, 1), (0, 1, 0))] + [(7.0 + .3125 * i, (.62 + (.14 if i % 2 else -.03), 10.42, 1.71 if i % 2 else 1.68), (.55 if i % 2 else -.35, .1, 1), (0, 1, 0)) for i in range(11)], curl=.06); st.bake(); l = st.point((-6, 150, 38), 90000, (1, .66, .34), 12); l.visible_glossy = False; a = st.area((-1, 14, 6), (0, 10, 1.4), 70, 4, (1, .66, .34)); st.cam([(0, (.45, 6.3, 1.02), (-2.0, 60, 15.5), 25), (10, (.20, 7.0, 1.05), (-2.2, 60, 18.0), 27)], fstop=0)
 def refl(st, c, n=170, seed=2):
     """real emissive dots behind the camera so visor + glasses truly reflect the swarm picture"""
     import swarm; P, b, hot = swarm.state(40, 1, 2.0); m = emissive_('RF', (1, .62, .28), 26); idx = np.random.default_rng(seed).choice(4000, n * 4, replace=False); v, f = [], []; me0 = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]; F0 = [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]
-    for i in idx: o = len(v); q = V(c) + (V(P[i]) - V((-6, 150, 34))) * .035; v += [tuple(q + V(k) * .022) for k in me0]; f += [[a + o for a in t] for t in F0]
+    for i in idx: o = len(v); q = V(c) + (V(P[i]) - V(tuple(swarm.C))) * .035; v += [tuple(q + V(k) * .022) for k in me0]; f += [[a + o for a in t] for t in F0]
     o = human.new_mesh('Refl', v, f, m, False); return o
-@shot('27a', 5, 2, swarm=None)
+@shot('27a', 5, 1, swarm=None)
 def s27a(st):
     terr(st, 'dusk', .4); h = st.cast('HAMUDI'); h.set(pos=(.50, 10.2, DZ), yaw=182, look=[(0, (-.2, 16, 2.6)), (5, (-.2, 16, 2.7))], tilt=[(0, 0), (2.2, 7)]); m = st.cast('Man'); m.set(pos=(-.55, 10.05, DZ), yaw=182, look=[(0, (-1, 16, 2.6)), (3.2, (-1, 16, 2.6)), (4.0, (.5, 10.4, 1.45))]); m.expr(smile=.8); h.expr(wide=[(0, .6), (1.2, 1), (3.4, .4)], smile=[(1.4, 0), (3.6, 1)]); h.blinks = [1.0, 3.3]; h.say(vo('h16'), 1.7); st.bake(); refl(st, (.35, 14.2, 2.15)); l = st.area((.0, 13.8, 2.4), (.2, 10.2, 1.4), 40, 1.8, (1, .66, .34)); l.visible_glossy = False; st.cam([(0, (.02, 11.62, 1.40), (.42, 10.2, 1.41), 50), (5, (.05, 11.52, 1.40), (.42, 10.2, 1.42), 53)], fstop=1.8, focus=[(0, (.46, 10.32, 1.43))])
-@shot('27b', 5, 2, swarm=None)
+@shot('27b', 5, 1, swarm=None)
 def s27b(st):
     terr(st, 'dusk', .4); m = st.cast('Man'); h = st.cast('HAMUDI'); m.set(pos=(-.55, 10.2, DZ), yaw=176, look=[(0, (-1.2, 16, 2.6)), (.9, (-1.2, 16, 2.6)), (1.6, (.45, 10.45, 1.43)), (3.4, (.45, 10.45, 1.43)), (4.2, (-1.2, 16, 2.6))]); h.set(pos=(.50, 10.0, DZ), yaw=182, look=(-.2, 16, 2.6)); h.expr(smile=1, happy=1); m.say(vo('m17'), 1.4); m.expr(smile=[(0, .5), (2.8, .9)], browIn=[(0, .45), (3, .7)], eyewide=.15); m.blinks = [.7, 3.6]; st.bake(); refl(st, (-.7, 14.2, 2.15)); l = st.area((-.6, 13.8, 2.4), (-.5, 10.2, 1.5), 40, 1.8, (1, .66, .34)); l.visible_glossy = False; st.cam([(0, (-.10, 11.68, 1.46), (-.46, 10.2, 1.47), 50), (5, (-.14, 11.56, 1.46), (-.46, 10.2, 1.48), 53)], fstop=1.8, focus=[(0, (-.52, 10.34, 1.52))])
-@shot('28', 10, 3, swarm=dict(t0=40, stars=1))
+@shot('28', 10, 1, swarm=dict(t0=40, stars=1))
 def s28(st):
     terr(st, 'night', .35); m = st.cast('Man'); h = st.cast('HAMUDI')
     for a, x in ((m, -3.86), (h, -2.95)): a.set(pos=(x, 9.62, DZ), yaw=180, crouch=a.hip0.z - .012 - (.40 + .09 + (.06 if a.kind == 'human' else .075))); a.feet = {'l': (x - .13, 10.10, DZ, 186), 'r': (x + .13, 10.10, DZ, 174)}
@@ -385,7 +404,7 @@ def selfie2(st, dur, t_up=2.2):
 def phone_at(st, m, X, Y, t_up):
     ph = mk(st, kit.phone); d, n, _ = m.hf['r']; W = m.world['hand_r']; N_ = len(W) - 1
     animate(ph, 'location', None, lambda t: tuple(W[min(N_, int(round(t * 24)))][0] + W[min(N_, int(round(t * 24)))][1] @ (d * .09 + n * .030) + V((0, 0, .035 * ease((t - .2) / (t_up - .2))))), st.dur); animate(ph, 'rotation_euler', None, lambda t: ((lambda k: (math.radians(-80 * (1 - k) - 4), 0, math.radians(93)))(ease((t - .2) / (t_up - .2)))), st.dur); return ph
-@shot('29', 10, 2)
+@shot('29', 10, 1)
 def s29(st):
     m, h, X, Y, vx = selfie2(st, 10); h.set(pos=[(0, (-2.2, -.2, 0)), (.1, (-2.2, -.2, 0))]); h.T['pos'] = Track((0, 0, 0)); h.walk([(-2.1, -.1), (-3.0, -.52), (-3.80, -.70)], .2, 2.7, .48); h.set(yaw=[(1.6, 0), (2.9, -15)], look=[(0, (X, Y, 1.55)), (2.6, (vx, Y, 1.5)), (4.7, (X, Y, 1.60)), (5.6, (vx, Y, 1.5)), (6.6, (vx, Y, 1.5)), (7.2, (vx, -1.35, 1.45))], side=[(5.8, 0), (7.6, -5)], lean=[(5.8, 0), (7.6, 4)], tilt=[(3, 0), (3.8, -8), (6, 0), (7.6, 6)]); h.say(vo('h18'), 3.1); m.say(vo('m20'), 5.0); h.expr(smile=1, happy=[(7.8, 0), (8.2, 1)]); m.expr(smile=[(0, .15), (4.6, .3), (6.8, .5), (8.2, 1)], browIn=[(4.8, 0), (5.6, .45), (8, .2)]); h.hands('l', [(6.6, None), (7.6, (-4.06, -1.04, 1.50), (-.05, -.1, 1), (-1, 0, 0)), (8.0, (-4.06, -1.00, 1.52), (-.05, .15, 1), (-1, 0, 0)), (8.4, (-4.06, -1.05, 1.52), (-.05, -.15, 1), (-1, 0, 0)), (8.8, (-4.06, -1.02, 1.52), (-.05, .05, 1), (-1, 0, 0))], curl=.05, pole=(.6, .4, -1)); st.bake(); phone_at(st, m, X, Y, 2.2)
     st.area((-4.6, -.6, 2.6), (X, Y + .3, 1.4), 62, 1.0, (1, .84, .68)); l = st.point((X - .47, Y, 1.50), 0, (1, 1, 1), .02); animate(l.data, 'energy', 0, lambda t: 60 * math.exp(-((t - 9.35) / .09) ** 2), 10); st.cam([(0, (-3.20, -2.45, 1.60), (-6.1, -1.36, 1.38), 30), (10, (-3.92, -2.30, 1.55), (-6.1, -1.20, 1.44), 34)], fstop=2.2, focus=[(0, (vx, Y, 1.55))]); st.expo = .5
@@ -393,11 +412,11 @@ def s29(st):
 def s29p(st):
     """the photograph itself, as the phone saw it: portrait frame"""
     m, h, X, Y, vx = selfie2(st, 1, .01); m.set(look=(vx, Y, 1.56)); m.hands('r', [(0, (X - .40, Y + .085, 1.42), (-.05, -1, .22), (1, 0, -.1))], curl=.38, pole=(-.35, .5, -1)); h.set(pos=(-3.80, -.70, 0), yaw=-90, look=(vx, -1.35, 1.45), side=-5, tilt=6, lean=4); h.hands('l', [(0, (-4.06, -1.02, 1.52), (-.05, .05, 1), (-1, 0, 0))], curl=.05, pole=(.6, .4, -1)); h.expr(smile=1, happy=1); m.expr(smile=1, browIn=.2); m.noblink = h.noblink = True; st.bake(); phone_at(st, m, X, Y, .201); W = m.world['hand_r']; st.area((-4.6, -.6, 2.6), (X, Y + .3, 1.4), 70, 1.0, (1, .84, .68)); st.cam([(0, (-4.40, -1.13, 1.56), (-6.1, -1.13, 1.30), 20)], fstop=0, shake=0); st.expo = .6
-@shot('30a', 4, 2)
+@shot('30a', 4, 1)
 def s30a(st):
     looks.room26(st); m = st.cast('Young'); x, y = -.34, -1.02; m.set(pos=(x, y, 0), yaw=180, lean=5, look=(x + .05, y + .33, 1.28)); m.hands('r', [(0, (x + .105, y + .36, 1.36), (-.95, .25, .22), (0, -.9, .35)), (1.3, (x + .105, y + .34, 1.235), (-.95, .25, .10), (0, -.50, .87))], curl=.40, pole=(-.35, .5, -1)); st.bake(); ph = mk(st, kit.phone); im = bpy.data.images.load(ASSETS + '/screens/selfie.png'); q = kit.screen_quad(.0685, .1465, im, 1.35, 'PhS'); q.parent = ph; q.location = (0, -.0046, 0); W = m.world['hand_r']; d, n, _ = m.hf['r']; animate(ph, 'location', None, lambda t: tuple(W[min(96, int(round(t * 24)))][0] + W[min(96, int(round(t * 24)))][1] @ (d * .09 + n * .030) + V((0, 0, .035))), 4); animate(ph, 'rotation_euler', None, lambda t: (math.radians(-4 - 54 * ease(t / 1.3)), 0, 0), 4)
     C_ = V((x + .02, y + .34, 1.27)); [setattr(o, 'visible_camera', False) for o in m.obs if any(k in o.name for k in ('Brow', 'Beard', 'Lash', 'Glass', 'Stub', 'Eye', 'Strand'))]; st.cam([(0, (-.305, -.745, 1.66), (-.318, -.655, 1.31), 32), (4, (-.312, -.755, 1.63), (-.322, -.672, 1.31), 44)], fstop=2.0, focus=lambda t: tuple(V(W[min(96, int(round(t * 24)))][0]) + V((-.08, 0, .04)))); st.expo = .3
-@shot('30b', 6, 2)
+@shot('30b', 6, 1)
 def s30b(st):
     looks.room26(st); m = st.cast('Young'); m.set(pos=(-.36, -1.02, 0), yaw=[(0, 180), (3.8, 180), (4.8, 150)], look=[(0, (-.3, -.65, 1.25)), (3.4, (-.3, -.65, 1.25)), (4.2, (.9, -.4, 1.0))]); m.hands('r', [(0, (-.255, -.68, 1.235), (-.95, .25, .22), (0, -.75, .6))], curl=.40, pole=(-.35, .5, -1)); m.expr(smile=[(0, .1), (4.2, .3), (5.2, .8)], browUp=[(3.8, 0), (4.4, .7)]); st.bake(); ph = mk(st, kit.phone); carry(st, ph, m, 'r', (.09, .03, 0), (-38, 0, 0)); st.point((-.34, -.72, 1.33), .10, (.7, .8, 1), .05); p = proto_at(st, (.88, -.42, .757), -28); arm = Track([(1.6, 0), (2.6, 152)]); wv = lambda t: 26 * math.sin((t - 2.6) * 9) * ease((t - 2.5) / .3); animate(p['ProtoArm'], 'rotation_euler', 1, lambda t: -math.radians(arm(t)), 6); animate(p['ProtoFore'], 'rotation_euler', 1, lambda t: -math.radians(12 + .12 * arm(t) + wv(t)), 6); proto_face(p, lambda t: (1, 0) if t < 1.0 or 1.12 < t < 1.25 else (1, 1), 6); animate(p['ProtoHead'], 'rotation_euler', 1, lambda t: math.radians(6 * math.sin((t - 1.3) * 2.2) * ease((t - 1.3) / .5)), 6); l = st.point((.86, -.55, 1.03), 0, (.35, .9, 1), .03); animate(l.data, 'energy', 0, lambda t: .35 if t > 1.25 else 0, 6)
     st.cam([(0, (1.22, -1.32, 1.06), (.72, -.45, .955), 38), (6, (1.17, -1.24, 1.03), (.74, -.45, .955), 40)], fstop=2.2, focus=[(0, (.88, -.48, .93))]); st.expo = .35
@@ -406,8 +425,8 @@ def make(id):
     d = S[id]; st = Stage(d['dur'], seed=sum(map(ord, id))); st.expo = 0; d['fn'](st); return st, d
 if __name__ == '__main__':
     id, mode = sys.argv[1], sys.argv[2]; t0 = time.time(); st, d = make(id); port = id == '29p'
-    w, h = (1024, 576) if not port else (468, 1000)
-    st.setup(w, h, int(os.environ.get('SPP', 8)), exposure=st.expo, bounces=(4, 2, 2, 4), adaptive=.05); st.sc.cycles.adaptive_min_samples = 4; print('built', id, round(time.time() - t0, 1), flush=True)
+    w, h = (1280, 720) if not port else (468, 1000)
+    outd = bool(st.sc.collection.children.get('Ext')) or any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, int(os.environ.get('SPPX', 5)) if outd else int(os.environ.get('SPP', 2)), exposure=st.expo, bounces=(4, 2, 2, 4), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; print('built', id, round(time.time() - t0, 1), flush=True)
     if mode == 'still':
         sc_ = float(os.environ.get('SCALE', 1)); st.sc.render.resolution_percentage = int(100 * sc_)
         for f in sys.argv[3].split(','): st.still(int(f), f'{SCR}/st/{id}_{int(f):03d}.png')

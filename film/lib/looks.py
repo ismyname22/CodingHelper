@@ -34,7 +34,7 @@ def lounge(st, time='dawn', lamps=1.0, fill=1.0):
     st.clampd = 5
     st.gloss = False; st.link('Lounge'); sky(st, time, {'day': .6, 'dawn': .85, 'dusk': 1.5, 'night': 3}[time], cam_strength={'day': .8, 'dawn': .85, 'dusk': 1.0, 'night': 1.35}[time]); sea(st)
     p = st.area((0, 3.85, 1.7), (0, -1, 1.0), {'day': 330, 'dawn': 300, 'dusk': 90, 'night': 18}[time] * fill, 9.4, {'day': (.86, .93, 1), 'dawn': (1, .76, .56), 'dusk': (.95, .5, .42), 'night': (.4, .55, 1)}[time], sy=3.0); p.visible_glossy = False
-    if time in ('dawn', 'day'): st.sun(-V(st.sund), 3.2 if time == 'dawn' else 2.5, (1, .66, .38) if time == 'dawn' else (1, .95, .88), 1.2)
+    if time in ('dawn', 'day'): st.sun(-V(st.sund), 3.2 if time == 'dawn' else 2.5, (1, .66, .38) if time == 'dawn' else (1, .95, .88), 7)
     st.point((-2.3, 1.7, 1.62), 26 * lamps, (1, .70, .42), .08); [st.point((3.7, y, 2.36), 14 * lamps, (1, .72, .45), .05) for y in (-1.3, .1)]
     a = st.area((0, -.4, 3.12), (0, -.4, 0), 34 * fill, 3.5, (1, .88, .74), sy=2); a.visible_glossy = False; return st
 def room26(st, lamp=1.0):
@@ -43,7 +43,8 @@ def room26(st, lamp=1.0):
     a = st.area((-.2, -1.5, 2.45), (-.2, -1.3, 0), 17, 1.3, (1, .80, .60)); a.visible_glossy = False; a = st.area((.75, -2.70, 1.55), (.2, 0, 1.2), 7, .9, (.42, .58, 1)); a.visible_glossy = False; return st
 def ext(st, time='dawn', house=1.0):
     c = st.link('Ext'); sky(st, time, {'day': .8, 'dawn': .75, 'dusk': 1.25, 'night': 2.6}[time], cam_strength={'day': .9, 'dawn': .85, 'dusk': 1.35, 'night': 2.6}[time]); sea_anim(st)
-    if time != 'night': st.sun(-V(st.sund) + V((0, 0, -.02)), {'day': 4, 'dawn': 4.2, 'dusk': .7}[time], {'day': (1, .95, .88), 'dawn': (1, .60, .32), 'dusk': (1, .42, .22)}[time], 1.0)
+    if time != 'night': sn = st.sun(-V(st.sund) + V((0, 0, -.02)), {'day': 4, 'dawn': 4.2, 'dusk': .7}[time], {'day': (1, .95, .88), 'dawn': (1, .60, .32), 'dusk': (1, .42, .22)}[time], 1.0)
+    if time == 'dusk': sn.visible_glossy = False          # sun is already under the horizon: no hard glint on the water
     for x in (-6, 0, 6): a = st.area((x, -2, 3.45), (x, -2, 0), 130 * house, 4, (1, .86, .68), sy=9); a.visible_glossy = False
     a = st.area((-4.2, -5, 7.2), (-4.2, -5, 0), 90 * house, 8, (1, .78, .52), sy=8); a.visible_glossy = False
     if time in ('dusk', 'night'):
