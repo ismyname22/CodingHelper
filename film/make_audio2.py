@@ -145,6 +145,10 @@ def voicefx():
     for id, n, t in C:
         if n == 'boot': f(beep(['D5', 'A5'], .09, .07), t); f(clack(.10, 2600), t - .04)
         if n == 'servo': f(servo(.8, 210, 330, .17), t); [f(servo(.17, 260 + 60 * (i % 2), 380, .10), t + 1.0 + i * .27) for i in range(5)]
+        if n == 'screw': f(noise(.16, 900, 3800) * env(.16, .02, .08) * .085, t, 1, .15, .15); f(clack(.05, 2400), t + .15, 1, .15, .15)
+        if n == 'servo2': f(servo(.30, 240, 390, .10), t)
+        if n == 'wobble' and id == '02b': [f(clack(.13 + .03 * i, 520 + 60 * (i % 2)), t + i * .19, 1, .1) for i in range(5)]; f(servo(.9, 300, 520, .09), t)
+        if n == 'whimper': f(servo(.55, 430, 230, .09), t); f(beep(['E5', 'C5'], .16, .035), t + .5)
         if n == 'thud': f(thud(.62), t, 1, .1); f(clack(.28, 700), t + .13, 1, .1); f(clack(.15, 900), t + .3, 1, .1); f(beep(['A5', 'F5', 'D5'], .11, .05), t + .15)
         if n == 'pickup': f(noise(.35, 300, 1800) * env(.35, .1, .15) * .07, t)
         if n == 'set': f(clack(.22, 600), t)

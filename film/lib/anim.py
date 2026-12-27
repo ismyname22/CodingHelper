@@ -125,20 +125,20 @@ class Actor:
                 bob = -.018 * walkw * math.cos(2 * math.pi * ph) - .012 * walkw; sway = .018 * walkw * math.sin(math.pi * (ph))
                 feet = s.feet_at(st, prog, yaw)
             Ry = rot('Z', yaw); fwd = Ry @ V((0, -1, 0)); rt = Ry @ V((1, 0, 0))
-            lean = T['lean'](t) + 2.5 * walkw; side = T['side'](t); tw = T['twist'](t); sh = T['shift'](t) + .006 * wob(t, s.seed, .13) * idl
+            lean = T['lean'](t) + 2.5 * walkw; side = T['side'](t); tw = T['twist'](t); sh = T['shift'](t) + (.011 * wob(t, s.seed, .13) + .006 * talk[i] * wob(t, s.seed + 17, .5)) * idl
             swing = walkw * math.sin(math.pi * ph) if st else 0
             pelR = rot('Y', side * .25 + sway * 60 + sh * 40) @ rot('X', lean * .30) @ rot('Z', -swing * 5)
             hz = s.hip0.z - T['crouch'](t) - .012 + bob
             hip = V((sh + sway, .0 + (lean * .0016), hz))          # actor-local
             G['Root'] = Matrix.Identity(3); G['pelvis'] = pelR
-            sp = lambda w, k: rot('Z', tw * w + swing * 5 * k) @ rot('Y', side * w - sh * 40 * w - sway * 50 * w) @ rot('X', lean * w * .7 + br * .55 * k + .5 * wob(t, s.seed + 3, .11) * idl * k)
+            sp = lambda w, k: rot('Z', tw * w + swing * 5 * k) @ rot('Y', side * w - sh * 40 * w - sway * 50 * w) @ rot('X', lean * w * .7 + br * 1.05 * k + (1.0 * wob(t, s.seed + 3, .11) + 2.2 * talk[i] * wob(t, s.seed + 19, .62)) * idl * k)
             G['spine_01'] = pelR @ sp(.25, .3); G['spine_02'] = G['spine_01'] @ sp(.35, .5); G['spine_03'] = G['spine_02'] @ sp(.40, .8)
             if i == 0 or lagc is None: lagc = G['spine_03'].to_quaternion()
             # head aim
             base = G['spine_03']; hl = V((0, 0, 0)); ey = ez_ = 0
             hp = hip + pelR @ (H['spine_01'] - s.hip0) + G['spine_01'] @ (H['spine_02'] - H['spine_01']) + G['spine_02'] @ (H['spine_03'] - H['spine_02']) + G['spine_03'] @ (H['head'] - H['spine_03'])
             tk = talk[i] * 1.0
-            nod = T['nod'](t) + tk * 2.6 * wob(t, s.seed + 9, 1.1) + .6 * wob(t, s.seed + 5, .19) * idl; tilt = T['tilt'](t) + tk * 1.8 * wob(t, s.seed + 11, .7) + .5 * wob(t, s.seed + 6, .15) * idl; turn = T['turn'](t) + tk * 2.0 * wob(t, s.seed + 13, .8) + .6 * wob(t, s.seed + 7, .13) * idl
+            nod = T['nod'](t) + tk * 2.6 * wob(t, s.seed + 9, 1.1) + 1.3 * wob(t, s.seed + 5, .19) * idl; tilt = T['tilt'](t) + tk * 1.8 * wob(t, s.seed + 11, .7) + 1.3 * wob(t, s.seed + 6, .15) * idl; turn = T['turn'](t) + tk * 2.0 * wob(t, s.seed + 13, .8) + 1.1 * wob(t, s.seed + 7, .13) * idl
             if look is not None:
                 e0 = hp + base @ V((0, -s.eye_f, s.eye_h - H['head'].z)); w = T['lookw'](t); E0 = p + Ry @ e0; fwd = Ry @ V((0, -1, 0)); by = math.degrees(math.atan2(fwd.x, -fwd.y)); wr_ = lambda a: (a + 180) % 360 - 180
                 ks = look.k; n0 = max([j for j in range(len(ks)) if ks[j][0] <= t] or [0]); n1 = min(n0 + 1, len(ks) - 1); q_ = ease((t - ks[n0][0]) / (ks[n1][0] - ks[n0][0] + 1e-9)) if n1 > n0 else 0.; an = []

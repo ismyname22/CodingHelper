@@ -34,7 +34,7 @@ def proto_face(p, on, dur):
     """on(t) -> (eyes open 0..1, smile 0..1, optional light 0..1)"""
     f = lambda t: (tuple(on(t)) + (1,))[:3]
     for e in p['eyes']: e.scale = (1, 1, 1); animate(e, 'scale', None, lambda t: ((lambda k: (1 if k[2] > .5 and k[0] > .03 else .02, 1, max(.10, k[0]) if k[2] > .5 and k[0] > .03 else .02))(f(t))), dur)
-    q = p['ProtoMouth']; q.scale = (1, 1, 1); animate(q, 'scale', None, lambda t: ((lambda k: (1 if k[2] > .5 and k[0] > .03 else .02, 1, max(.12, k[1]) if k[0] > .03 else .02))(f(t))), dur)
+    q = p['ProtoMouth']; q.scale = (1, 1, 1); animate(q, 'scale', None, lambda t: ((lambda k: (1 if k[2] > .5 and k[0] > .03 else .02, 1, (k[1] if k[1] < 0 else max(.12, k[1])) if k[0] > .03 else .02))(f(t))), dur)
 def lampoff(st, t0):
     """the desk lamp goes dark at t0 (light and bulb)"""
     m = robot.emissive('Bulb', (1, .62, .28), 1); bpy.data.objects['LampB'].data.materials.clear(); bpy.data.objects['LampB'].data.materials.append(m); n = next(n for n in m.node_tree.nodes if 'Emission Strength' in n.inputs or n.type == 'EMISSION'); q = n.inputs['Emission Strength'] if 'Emission Strength' in n.inputs else n.inputs['Strength']
@@ -47,7 +47,15 @@ def desk(st, m, x=.45, z=1.14, lens=27, aim=(0, 0, -.08), t=.5, d=(0, 0, 0), y=-
     f = face(m, t); g = face(m, st.dur - .2); st.cam([(0, (x, y, z), tuple(f + V(aim)), lens), (st.dur, (x + d[0], y + d[1], z + d[2]), tuple(f.lerp(g, .5) + V(aim)), lens * 1.05)], fstop=3.2, focus=lambda t: tuple(face(m, t)))
 def screwdriver():
     kit.mats(); return kit.part('Driver', lambda r: (r.limb((0, 0, 0), (0, 0, .085), [(0, .010), (.1, .0135), (.85, .0135), (1, .009)], kit.M['orange'], '', 16), r.limb((0, 0, -.085), (0, 0, .002), [(0, .0022), (.9, .0030), (1, .0030)], kit.M['steel'], '', 10)), kit.empty('Drv'))
-def warm26(st, lamp=1.0): looks.room26(st, lamp); st.expo = .55; a = st.area((-1.6, -2.2, 2.3), (.4, -.6, 1.0), 16 * lamp, 1.6, (.50, .62, 1)); a.visible_glossy = False
+def pinwall(st):
+    """sketches, photos and notes on the wall behind him"""
+    import random; from robot import simple; R = random.Random(4); mk = lambda n, c: simple('Pin' + n, color=c, rough=.9)
+    def bx(c, s, m, a=0): bpy.ops.mesh.primitive_cube_add(size=1, location=c); o = bpy.context.object; o.scale = s; o.rotation_euler.x = math.radians(a); o.data.materials.append(m)
+    bx((1.688, -1.48, 1.52), (.02, .98, .66), mk('Cork', (.36, .21, .11))); [bx((1.686, -1.48 + a, 1.52 + b), (.03, c, d), mk('Frame', (.10, .055, .03))) for a, b, c, d in ((0, .34, 1.02, .03), (0, -.34, 1.02, .03), (.50, 0, .03, .70), (-.50, 0, .03, .70))]
+    for i, (y, z, w, h, c) in enumerate(((-.34, .14, .20, .27, 'p'), (-.08, .12, .24, .17, 'b'), (.22, .15, .21, .28, 'p'), (-.32, -.18, .16, .16, 'y'), (-.06, -.14, .20, .27, 'p'), (.18, -.17, .12, .12, 'o'), (.36, -.12, .13, .18, 'b'))):
+        a = R.uniform(-5, 5); bx((1.674, -1.48 + y, 1.52 + z), (.004, w, h), mk(c, dict(p=(.62, .60, .54), b=(.06, .13, .26), y=(.75, .56, .12), o=(.75, .26, .06))[c]), a)
+        if c != 'o': [bx((1.670, -1.48 + y + R.uniform(-.02, .02), 1.52 + z + h * q), (.002, w * R.uniform(.35, .75), .008), mk('ink' if c != 'b' else 'chalk', (.05, .06, .10) if c != 'b' else (.6, .7, .8)), a + R.choice((0, 0, 35, -35))) for q in (-.28, -.08, .12, .30)]
+def warm26(st, lamp=1.0): pinwall(st); looks.room26(st, lamp); st.expo = .55; a = st.area((-1.6, -2.2, 2.3), (.4, -.6, 1.0), 16 * lamp, 1.6, (.50, .62, 1)); a.visible_glossy = False; n = next(n for n in bpy.data.materials['NightWin'].node_tree.nodes if 'Emission Strength' in n.inputs or n.type == 'EMISSION'); (n.inputs['Emission Strength'] if 'Emission Strength' in n.inputs else n.inputs['Strength']).default_value = .28
 PX, PY, PZ = .90, -.42, .757
 def drive_proto(p, dur, arm=None, wave=None, head=None, face_=None, lean=None):
     """arm(t) degrees, wave(t) degrees, head(t) (yaw, tilt), face_(t) -> (eyes, mouth), lean(t) rotation of the whole robot in degrees"""
@@ -57,38 +65,55 @@ def drive_proto(p, dur, arm=None, wave=None, head=None, face_=None, lean=None):
 def pivot(st, x=PX, y=PY, z=PZ, side=1, rz=0):
     """v0.1 hinged at the edge of its foot so that it can really tip over"""
     piv = bpy.data.objects.new('Piv', None); st.sc.collection.objects.link(piv); piv.location = (x + side * .085, y, z); piv.rotation_euler.z = math.radians(rz); p = proto_at(st, (-side * .085, 0, 0), 0); p['Proto'].parent = piv; return piv, p
-def tip(t, t0, wob0=1.1, side=1):
+def tip(t, t0, wob0=1.3, side=1):
     """wobble, then a real fall with a bounce; degrees"""
     if t < t0 - wob0: return 0
-    if t < t0: return 3.2 * math.sin((t - t0 + wob0) * 9) * ease((t - t0 + wob0) / .4)
-    q = 191 * (t - t0) ** 2.3 + 3.2 * math.sin(wob0 * 9) * math.exp(-(t - t0) * 6); b = t - t0 - .72; return min(90, q) if b < 0 else 90 - 9 * abs(math.sin(b * 14)) * math.exp(-b * 7)
+    if t < t0: return 6.5 * math.sin((t - t0 + wob0) * 9) * ease((t - t0 + wob0) / .9)
+    q = 191 * (t - t0) ** 2.3 + 6.5 * math.sin(wob0 * 9) * math.exp(-(t - t0) * 6); b = t - t0 - .72; return min(90, q) if b < 0 else 90 - 9 * abs(math.sin(b * 14)) * math.exp(-b * 7)
 # ================================================================== 2026
 def ystand(m, x=.90, y=-1.06, lean=16, **k): m.set(pos=(x, y, 0), yaw=180, lean=lean, crouch=.05, **k)
 @shot('01a', lambda: D('n1') + 3.2)
 def f01a(st):
-    warm26(st); m = st.cast('Young'); d = st.dur; ystand(m, .86, -1.02, look=(PX, PY, .93), lean=[(0, 20), (d - 1.5, 20), (d, 14)], tilt=[(2, 0), (3.5, 6), (6, -4)]); p = proto_at(st, (PX, PY, PZ), 6); nonote(p); proto_face(p, lambda t: (.02, .02), d)
-    m.hands('r', [(t, (PX + .11, PY - .20 + .008 * math.sin(t * 5), .955 + .005 * math.cos(t * 6)), (-.15, .85, -.25), (-.9, 0, -.4)) for t in np.arange(0, d + .2, .2)], curl=.62); m.hands('l', [(0, (PX - .17, PY - .10, .92), (.45, .75, -.2), (.8, 0, -.4))], curl=.35); m.expr(browIn=.3, squint=.35, press=.4)
-    st.bake(); o = screwdriver().parent or bpy.data.objects['Drv']; W = m.world['hand_r']; carry(st, o, m, 'r', (.085, .040, 0), lambda t: (78 + 0 * t, 0, 14)); st.lines.append(('n1', 1.4)); st.cam([(0, (-1.45, -1.95, 1.62), (.62, -.62, 1.17), 25), (d, (-.62, -1.30, 1.38), (.80, -.62, 1.13), 29)], fstop=3.2, focus=[(0, (.86, -.8, 1.3))])
+    """he works on it, seen past the lamp: screws, checks, screws again"""
+    warm26(st, .55); m = st.cast('Young'); d = st.dur; k1, k2 = 3.3, 4.9; wk = lambda t: ease(t / .4) * (1 - ease((t - k1) / .3)) + ease((t - k2) / .4) * (1 - ease((t - d + 1.5) / .3)); tw = lambda t: wk(t) * 30 * math.sin(t * 7.5)
+    ystand(m, .94, -1.02, look=[(0, (PX, PY, .90)), (k1 + .1, (PX, PY, .90)), (k1 + .5, (PX, PY, 1.02)), (k2 - .2, (PX, PY, 1.02)), (k2 + .2, (PX, PY, .90)), (d - 1.4, (PX, PY, .90)), (d - .9, (PX, PY, 1.02))], lean=[(0, 21), (k1, 21), (k1 + .6, 10), (k2 - .3, 10), (k2 + .3, 21), (d - 1.5, 20), (d - .8, 11)], tilt=[(0, 4), (k1, 4), (k1 + .6, -12), (k2 - .3, 9), (k2 + .3, 3), (d - 1.4, 3), (d - .8, -9)])
+    p = proto_at(st, (PX, PY, PZ), -30); nonote(p); proto_face(p, lambda t: (.0, .0), d); B = V((PX + .115, PY - .02, .90)); r_ = lambda t: B + V((.075, -.13, .045)) * (1 + .9 * (1 - wk(t)))
+    m.hands('r', [(t, tuple(r_(t) + V((0, 0, .006 * math.sin(t * 15) * wk(t)))), (-.52, .80, -.25), tuple(V((-.62, -.30, -.55)) + V((0, 0, .55)) * math.sin(math.radians(tw(t) * 1.6)))) for t in np.arange(0, d + .1, .1)], curl=.62); m.hands('l', [(t, (PX - .185, PY - .14, .93 + .010 * math.sin(t * 2.1)), (.45, .85, -.1), (.9, 0, -.3)) for t in np.arange(0, d + .1, .2)], curl=.34)
+    m.expr(browIn=[(0, .5), (k1, .5), (k1 + .5, .1), (k2, .5), (d - 1.2, .1)], browUp=[(k1, 0), (k1 + .6, .8), (k2, 0), (d - 1.3, 0), (d - .8, .9)], squint=[(0, .4), (k1, .4), (k1 + .4, 0), (k2, .4), (d - 1.3, 0)], press=[(0, .6), (k1, .6), (k1 + .4, 0), (k2, .6), (d - 1.4, 0)], smile=[(k1 + .2, 0), (k1 + .9, .5), (k2, .1), (d - 1.2, .1), (d - .6, .8)]); m.blinks = [1.6, k1 + .3, k2 + 1.2, d - .9]
+    st.bake(); o = screwdriver().parent or bpy.data.objects['Drv']; carry(st, o, m, 'r', (.085, .040, 0), lambda t: (78, tw(t), 14)); animate(p['Proto'], 'rotation_euler', 2, lambda t: math.radians(-30 + 1.6 * wk(t) * math.sin(t * 7.5)), d); animate(p['Proto'], 'rotation_euler', 1, lambda t: math.radians(.9 * wk(t) * math.sin(t * 7.5 + 1)), d); st.lines.append(('n1', 1.4)); [cue(st, 'screw', t) for t in np.arange(.5, d - 1.5, .42) if wk(t) > .7]; cue(st, 'set', d - 1.15)
+    keylight(st, m, 5.0, 55, dist=1.0, size=.6, t=1); st.cam([(0, (-.72, -.42, 1.50), (.70, -.78, 1.20), 25), (d, (-.42, -.38, 1.36), (.80, -.78, 1.235), 25)], fstop=3.0, focus=lambda t: tuple(face(m, t)))
 @shot('01b', 5.5)
 def f01b(st):
-    warm26(st); p = proto_at(st, (PX, PY, PZ), -10); nonote(p); m = st.cast('Young'); ystand(m, 1.02, -1.10, look=(PX, PY, .98)); on = lambda t: (.02, .02) if t < 1.9 or 2.02 < t < 2.2 or 2.28 < t < 2.6 else (1, 0) if t < 3.6 else (.12, 0) if t < 3.72 else (1, 0)
-    m.hands('r', [(0, (PX + .13, PY - .15, .93), (-.5, .75, -.1), (-.7, 0, -.5)), (1.2, (PX + .13, PY - .15, .93), (-.5, .75, -.1), (-.7, 0, -.5)), (2.2, (PX + .34, PY - .32, .98), (-.3, .8, .1), (-.8, 0, -.5))], curl=[(0, .5), (2, .25)]); st.bake(); drive_proto(p, st.dur, head=lambda t: (0 if t < 3.8 else 16 * math.sin((t - 3.8) * 2.2), 0), face_=on); l = st.point((PX - .02, PY - .18, 1.03), 0, (.4, .95, 1), .05); animate(l.data, 'energy', 0, lambda t: .55 * on(t)[0], st.dur); cue(st, 'boot', 1.9)
-    st.cam([(0, (.60, -1.06, 1.06), (.92, -.42, .955), 50), (st.dur, (.66, -.98, 1.03), (.92, -.42, .960), 56)], fstop=2.2, focus=[(0, (PX, PY - .06, .96))])
+    """it wakes: a flicker, half open eyes, a look around, up to him, a smile"""
+    warm26(st); p = proto_at(st, (PX, PY, PZ), -10); nonote(p); d = st.dur
+    def on(t):
+        if t < 1.0 or 1.08 < t < 1.30 or 1.38 < t < 1.62: return (0, 0)
+        if t < 1.38: return (.25, .12)
+        e = .35 + .10 * math.sin(t * 5) if t < 2.2 else .35 + .65 * ease((t - 2.2) / .25); e = .1 if 2.62 < t < 2.72 or 3.72 < t < 3.80 or 3.90 < t < 3.98 else e; return (e * (1 + .18 * ease((t - 4.0) / .2) * (1 - ease((t - 4.7) / .4))), .12 + .88 * ease((t - 4.15) / .45))
+    jolt = lambda t: (8 * math.exp(-(t - 1.62) * 5) * math.sin((t - 1.62) * 26) if t > 1.62 else 0); yaw = lambda t: 24 * ease((t - 2.35) / .28) - 50 * ease((t - 3.0) / .36) + 34 * ease((t - 3.75) / .3) + jolt(t) * .6; up = lambda t: 7 * (1 - ease((t - 1.62) / .3)) - 15 * ease((t - 3.8) / .3) - 3 * math.sin((t - 4.1) * 13) * math.exp(-(t - 4.1) * 5) * (t > 4.1)
+    st.bake(); drive_proto(p, d, head=lambda t: (yaw(t), up(t)), face_=on); animate(p['Proto'], 'rotation_euler', 1, lambda t: math.radians(jolt(t) * .35), d); l = st.point((PX - .02, PY - .16, 1.03), 0, (.4, .95, 1), .05); animate(l.data, 'energy', 0, lambda t: .13 * on(t)[0], d); cue(st, 'click', .45); cue(st, 'boot', 1.62); cue(st, 'servo2', 2.35); cue(st, 'servo2', 3.0); cue(st, 'servo2', 3.78)
+    st.cam([(0, (.58, -1.10, 1.03), (.905, -.42, .968), 41), (d, (.63, -1.00, 1.00), (.905, -.42, .985), 45)], fstop=2.2, focus=[(0, (PX, PY - .06, .98))])
 @shot('02a', lambda: D('y1') + 2.6)
 def f02a(st):
     warm26(st); m = st.cast('Young'); ystand(m, .92, -1.0, lean=[(0, 18), (1.2, 22)], look=(PX, PY, 1.0), tilt=[(.8, 0), (1.5, 8)]); t = say(st, m, 'y1', 1.0); m.expr(eyewide=[(0, .2), (.5, .9), (2.4, .3)], browUp=[(0, .2), (.6, 1.0), (2.6, .5)], smile=[(.5, 0), (1.3, .6), (t, 1)]); m.blinks = [.35, t - .2]; st.bake(); l = st.point((PX, PY - .1, 1.05), .9, (.45, .95, 1), .08); keylight(st, m, 5, -45, dist=.6, size=.4); desk(st, m, PX - .04, 1.03, 25, (0, 0, -.05), d=(0, -.03, .02))
 @shot('02b', lambda: D('y2') + 6.2, 1)
 def f02b(st):
-    warm26(st); piv, p = pivot(st, rz=-6); nonote(p); t1 = .5 + D('y2'); f = t1 + 2.9; arm = Track([(t1 + .3, 0), (t1 + 1.2, 128), (f + .1, 132), (f + .6, 10)]); wv = lambda t: 24 * math.sin(t * 12) * ease((t - t1 - 1.1) / .3) * (1 - ease((t - f - .1) / .3)); m = st.cast('Young'); ystand(m, 1.30, -1.12, look=(PX, PY, .95)); say(st, m, 'y2', .5); st.bake()
-    animate(piv, 'rotation_euler', 1, lambda t: math.radians(tip(t, f)), st.dur); drive_proto(p, st.dur, arm, wv, lambda t: (0, 6 * math.sin(t * 1.5) if t < f else 0), lambda t: (1, 0) if t < t1 + .8 else (1, 1) if t < f + .75 else (1, .02)); cue(st, 'servo', t1 + .3); cue(st, 'thud', f + .72); st.cam([(0, (.55, -1.42, 1.04), (.97, -.40, .935), 46), (st.dur, (.62, -1.30, 1.00), (.99, -.40, .925), 48)], fstop=2.4, focus=[(0, (PX, PY - .06, .92))])
+    warm26(st); piv, p = pivot(st, rz=-6); nonote(p); t1 = .5 + D('y2'); f = t1 + 2.9; g = f - 1.0; arm = Track([(t1 + .3, 0), (t1 + 1.2, 128), (g, 132), (g + .25, 95), (g + .5, 150), (g + .75, 85), (f + .1, 140), (f + .5, 60), (f + .8, 10)]); wv = lambda t: 24 * math.sin(t * 12) * ease((t - t1 - 1.1) / .3) * (1 - ease((t - g) / .2)); m = st.cast('Young'); ystand(m, 1.30, -1.12, look=(PX, PY, .95)); say(st, m, 'y2', .5); st.bake(); e = f + .72
+    def fc(t):
+        if t < t1 + .8: return (1 if not 1.0 < t < 1.09 else .1, .12)
+        if t < g + .1: return (1, 1)
+        if t < e: return (1.22, .30)
+        return (.1, -.2) if t < e + .14 or e + .95 < t < e + 1.2 else (.35 if t < e + .5 else .8, -.75)
+    animate(piv, 'rotation_euler', 1, lambda t: math.radians(tip(t, f)), st.dur); hd = lambda t: (0, 6 * math.sin(t * 1.5)) if t < g else (0, -14 * math.sin((t - g) * 9) * ease((t - g) / .3)) if t < e else (10 * ease((t - e - .5) / .4), 13 * math.exp(-(t - e) * 4) * math.sin((t - e) * 24) + 5 * ease((t - e - .9) / .5)); drive_proto(p, st.dur, arm, wv, hd, fc); cue(st, 'servo', t1 + .3); cue(st, 'wobble', g); cue(st, 'thud', e); cue(st, 'whimper', e + .7); st.cam([(0, (.55, -1.42, 1.04), (.97, -.40, .935), 46), (st.dur, (.62, -1.30, 1.00), (.99, -.40, .925), 48)], fstop=2.4, focus=[(0, (PX, PY - .06, .92))])
 def lifted(st, m, p, t0, t1, fallen=90, side=1, x=PX, y=PY):
     """both hands take the robot and set it upright; p is hinged on its foot edge"""
     ang = lambda t: fallen * (1 - ease((t - t0) / (t1 - t0))); c = lambda t: V((x + side * .085, y, PZ)) + rot('Y', side * ang(t)) @ V((-side * .085, 0, .26)); ks = lambda sg: [(t0 - .7, (x + sg * .3, y - .42, 1.05), (-sg * .3, .9, -.2), (-sg, 0, -.2))] + [(t, tuple(c(t) + V((sg * .115, -.10, .0 if sg * side > 0 else .02))), (-sg * .1, .9, .1), (-sg, 0, 0)) for t in np.arange(t0 - .1, t1 + .25, .1)] + [(t1 + .9, (x + sg * .32, y - .45, 1.0), (-sg * .2, .8, -.3), (-sg, 0, -.3))]
     m.hands('l', ks(-1), curl=[(t0 - .5, .1), (t0, .3), (t1 + .2, .3), (t1 + .6, .1)], pole=(.9, .5, -.6)); m.hands('r', ks(1), curl=[(t0 - .5, .1), (t0, .3), (t1 + .2, .3), (t1 + .6, .1)], pole=(-.9, .5, -.6)); return ang
 @shot('02c', lambda: D('y3') + 3.2, 1)
 def f02c(st):
-    warm26(st); piv, p = pivot(st, rz=0); nonote(p); m = st.cast('Young'); ystand(m, .92, -1.02, lean=[(0, 14), (1, 24), (3, 16)], look=(PX, PY, .95), tilt=[(1, 0), (2, -6)]); a = lifted(st, m, p, 1.0, 2.1); say(st, m, 'y3', 1.1); m.expr(browIn=[(0, .7), (3, .3)], smile=[(1.0, 0), (2.4, .6)], eyewide=[(0, .5), (1, 0)]); st.bake(); animate(piv, 'rotation_euler', 1, lambda t: math.radians(a(t)), st.dur); drive_proto(p, st.dur, face_=lambda t: (1, .02) if t < 2.3 else (1, 0)); cue(st, 'pickup', 1.0); cue(st, 'set', 2.1)
-    keylight(st, m, 5, -40, dist=.7, size=.5); desk(st, m, .36, 1.16, 22, (.02, 0, -.12), 1.5, (.04, 0, 0))
+    """he picks it up: hands, robot and his face in one picture"""
+    warm26(st, .5); piv, p = pivot(st, rz=-28); nonote(p); m = st.cast('Young'); ystand(m, .96, -1.0, lean=[(0, 12), (1, 22), (2.4, 20), (3.4, 14)], look=(PX, PY, .98), tilt=[(1, 0), (2, -8), (3.4, 5)]); a = lifted(st, m, p, 1.0, 2.1); say(st, m, 'y3', 1.1); m.expr(browIn=[(0, .8), (3, .3)], browUp=[(0, .5), (2.6, .3)], smile=[(1.0, 0), (2.4, .6)], eyewide=[(0, .5), (1, 0)]); st.bake(); animate(piv, 'rotation_euler', 1, lambda t: math.radians(a(t)), st.dur); drive_proto(p, st.dur, head=lambda t: (0, -12 * ease((t - 2.4) / .5)), face_=lambda t: (.8, -.7) if t < 2.0 else (.1, .12) if t < 2.12 else (1, .12 + .5 * ease((t - 2.9) / .5))); cue(st, 'pickup', .7); cue(st, 'pickup', 1.0); cue(st, 'set', 2.1); cue(st, 'servo2', 2.45)
+    keylight(st, m, 6, -50, dist=.9, size=.6); st.cam([(0, (-.44, -.52, 1.28), (.90, -.76, 1.215), 25), (st.dur, (-.34, -.53, 1.27), (.90, -.76, 1.225), 25)], fstop=3.0, focus=lambda t: tuple(face(m, t)))
 def tumble(id, dur, side, rz, camk, t=1.3, wave=9):
     @shot(id, dur, 1)
     def f(st):
