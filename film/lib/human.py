@@ -183,7 +183,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
         for s in 'lr':
             if d in (f'lowerarm_{s}', f'hand_{s}') or any(d.startswith(x) and d.endswith('_' + s) for x in ('thumb','index','middle','ring','pinky')): return False
             if d == f'upperarm_{s}': return along(i, s) < .60
-        return v[i, 2] < NP[0] + NP[1] * v[i, 1] - .012
+        return v[i, 2] < NP[0] + NP[1] * v[i, 1] - .003
     bf = [f for f, g in zip(faces, grp) if g == 'body' and not all(hidden(i) for i in f)]
     used = sorted({i for f in bf for i in f}); mp = {i: k for k, i in enumerate(used)}
     skin = skin_material(name)
@@ -252,7 +252,7 @@ def build_human(name='Man', age=0.0, morphs=None, beard=1.0, grey=0.0, shirt_col
                 a_, b_ = np.array(jz(f'upperarm_{s}')), np.array(jz(f'lowerarm_{s}')); d_ = b_ - a_; sv[i] -= d_ * ((sv[i] - a_) @ d_ / (d_ @ d_) - CUT)
         if i in cqs:
             for _ in range(6):
-                sv[i, 2] = NP[0] + NP[1] * sv[i, 1]; q, n_, _, dist = bvh.find_nearest(Vector(sv[i])); n2 = np.array(n_) * [1, 1, 0]; n2 /= max(1e-6, np.linalg.norm(n2)); sv[i] = np.array(q) + n2 * .0040
+                sv[i, 2] = NP[0] + NP[1] * sv[i, 1]; q, n_, _, dist = bvh.find_nearest(Vector(sv[i])); n2 = np.array(n_) * [1, 1, 0]; n2 /= max(1e-6, np.linalg.norm(n2)); sv[i] = np.array(q) + n2 * .0062
             sv[i, 2] = NP[0] + NP[1] * sv[i, 1]
         if v[i, 2] < hipz + .05: sv[i, 2] = hipz - .075 + .02 * abs(sv[i, 0]) / .2
     # drape: below the chest the front falls vertically instead of tucking under

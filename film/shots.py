@@ -251,15 +251,19 @@ def bonk(t):
 def s13a(st):
     looks.lab(st, 'day', key=.6); f, rot, P = mk(st, kit.firefly, 'FA'); f.scale = (1.35,) * 3; m = st.cast('Man'); h = st.cast('HAMUDI'); L_ = [(0.0, (-.05, 4.52, 1.36))] + [(t, tuple(bonk(t))) for t in np.arange(1.6, 5.1, .22)]; m.set(pos=(-.52, 5.0, 0), yaw=12, look=L_ + [(5.5, (.6, 5, 1.65))], crouch=[(0, .01), (3.2, .01), (3.6, .13), (4.2, .02)], lean=[(3.2, 2), (3.6, 14), (4.3, 2)]); h.set(pos=(.60, 5.0, 0), yaw=-8, look=L_ + [(5.2, (.6, 4, 1.8))], nod=[(5.12, 0), (5.25, 16), (5.7, -2), (6, 0)], tilt=[(5.12, 0), (5.25, 8), (5.8, 0)], crouch=[(5.12, .01), (5.27, .05), (5.7, .01)])
     m.hands('l', [(0, (-.17, 4.62, 1.25), (.5, -.9, .06), (0, 0, 1)), (1.7, (-.17, 4.62, 1.25), (.5, -.9, .06), (0, 0, 1)), (2.6, (-.12, 4.6, 1.10), (.5, -.9, .1), (0, 0, 1)), (3.15, (-.2, 4.62, 1.30), (.3, -.6, .8), (0, -1, 0)), (3.55, (-.40, 4.72, 1.62), (-.2, -.2, 1), (0, -1, .2)), (4.3, (-.2, 4.6, 1.25), (.5, -.7, .4), (0, -1, 0)), (6, (-.15, 4.6, 1.30), (.6, -.7, .4), (0, -.6, 1))], curl=[(0, .12), (3.2, .1)]); m.hands('r', [(3.0, None), (3.55, (-.72, 4.70, 1.64), (.2, -.2, 1), (0, -1, .2)), (4.4, (-.85, 4.62, 1.2), (0, -1, .4), (0, 0, -1)), (5.5, None)], curl=.1); m.say(vo('m7'), .4); m.expr(smile=[(0, .4), (2.8, .3), (3.2, 0), (5.3, 0), (5.8, .7)], open=[(3.0, 0), (3.3, .45), (5.1, .15), (5.35, .55), (6, .2)], browUp=[(2.6, 0), (3.2, 1.2)], eyewide=[(2.6, 0), (3.2, .9)]); h.expr(wide=[(2.6, .3), (3.4, 1), (5.15, 1), (5.25, 0)], flat=[(5.5, 0), (5.9, 1)], smile=[(0, 1), (3, 0)]); h.blinks = [5.25]
-    st.bake(); ff_anim(st, f, rot, bonk, lambda t: (.35 * math.sin(t * 17), .35 * math.cos(t * 13), 0) if 1.9 < t < 5.2 else (0, 0, 0)); follow_light(st, bonk, 3.2); st.area((-1.6, 2.7, 2.6), (0, 4.9, 1.4), 45, 1.2, (1, .9, .8)); st.cam([(0, (.20, 2.05, 1.58), (0, 4.8, 1.48), 36), (6, (.10, 2.25, 1.56), (.10, 4.8, 1.52), 38)], fstop=2.8, focus=[(0, (0, 4.75, 1.5))], shake=.6)
-def on_head(st, h, f, rot, slip=99, base=None):
+    st.bake(); on_head(st, h, f, rot, fly=bonk, land=5.18); follow_light(st, bonk, 3.2); st.area((-1.6, 2.7, 2.6), (0, 4.9, 1.4), 45, 1.2, (1, .9, .8)); st.cam([(0, (.20, 2.05, 1.58), (0, 4.8, 1.48), 36), (6, (.10, 2.25, 1.56), (.10, 4.8, 1.52), 38)], fstop=2.8, focus=[(0, (0, 4.75, 1.5))], shake=.6)
+def on_head(st, h, f, rot, slip=99, base=None, fly=None, land=0):
     """drone lies on HAMUDI's head: rigid contact, crooked, rotors run out, slides a little at `slip`"""
     W = h.world['head']; f.rotation_mode = 'QUATERNION'; top = base or HEAD_TOP; sl = lambda t: ease((t - slip) / .22)
     def at(t): i = min(len(W) - 1, int(round(t * FPS))); return W[i]
     def loc(t): p, G = at(t); return tuple(p + G @ (V(top) - h.H['head'] + V((.012 * sl(t), -.020 * sl(t), -.0035 * sl(t)))))
     def q(t): p, G = at(t); return tuple((G @ (Matrix.Rotation(math.radians(-9 - 5 * sl(t)), 3, 'Y') @ Matrix.Rotation(math.radians(7 + 9 * sl(t)), 3, 'X') @ Matrix.Rotation(.5 + .12 * sl(t), 3, 'Z'))).to_quaternion())
+    if fly:
+        from mathutils import Euler, Quaternion; l1, q1 = loc, q; k = lambda t: ease((t - land + .22) / .22)
+        def loc(t): return tuple(V(fly(t)).lerp(V(l1(t)), k(t)))
+        def q(t): v = (V(fly(t + .06)) - V(fly(t - .06))) / .12; w = .35 if 1.9 < t < land else 0; return tuple(Euler((-v.y * .35 + w * math.sin(t * 17), v.x * .35 + w * math.cos(t * 13), .5 * t)).to_quaternion().slerp(Quaternion(q1(t)), k(t)))
     animate(f, 'location', None, loc, st.dur); animate(f, 'rotation_quaternion', None, q, st.dur)
-    for i, b in enumerate(rot): animate(b, 'rotation_euler', 2, lambda t, i=i: (1 if i % 2 else -1) * (9 * (1 - math.exp(-min(t, 9) * 1.3)) + (1.2 * ease((t - slip - .1) / .35) if i == 1 else 0)), st.dur)
+    for i, b in enumerate(rot): animate(b, 'rotation_euler', 2, lambda t, i=i: (1 if i % 2 else -1) * (46 * t if t < land else 46 * land + 9 * (1 - math.exp(-(t - land) * 1.3)) + (1.2 * ease((t - slip - .1) / .35) if i == 1 else 0)), st.dur)
 HEAD_TOP = (0, .004, 1.635)
 @shot('13b', 4, 1)
 def s13b(st):
