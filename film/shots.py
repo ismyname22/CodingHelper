@@ -430,7 +430,7 @@ def make(id):
 if __name__ == '__main__':
     id, mode = sys.argv[1], sys.argv[2]; t0 = time.time(); st, d = make(id); port = id == '29p'
     w, h = (1280, 720) if not port else (468, 1000)
-    outd = bool(st.sc.collection.children.get('Ext')) or any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, int(os.environ.get('SPPX', 5)) if outd else int(os.environ.get('SPP', 2)), exposure=st.expo, bounces=(4, 2, 2, 4), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; print('built', id, round(time.time() - t0, 1), flush=True)
+    outd = bool(st.sc.collection.children.get('Ext')) or any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, int(os.environ.get('SPPX', 5)) if outd else int(os.environ.get('SPP', 2)) + 2 * (id in ('16a', '19a', '19b', '21a', '21b', '22a', '22b')), exposure=st.expo, bounces=(4, 2, 2, 4), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; print('built', id, round(time.time() - t0, 1), flush=True)
     if mode == 'still':
         sc_ = float(os.environ.get('SCALE', 1)); st.sc.render.resolution_percentage = int(100 * sc_)
         for f in sys.argv[3].split(','): st.still(int(f), f'{SCR}/st/{id}_{int(f):03d}.png')
