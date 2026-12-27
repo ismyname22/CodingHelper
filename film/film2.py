@@ -26,6 +26,7 @@ def close(st, a, dist=1.1, ang=20, dz=.02, lens=45, t0=0., t1=None, push=.10, ai
     t1 = t1 or st.dur; f0, f1 = face(a, t0), face(a, t1); d = V(dirv) if dirv else looking(a, t0); d = d.normalized(); at = lambda f, k, an: tuple(f + rot('Z', an) @ d * dist * (1 - k) + V((0, 0, dz)))
     ft = lambda t: tuple(face(a, t)); st.cam([(0, at(f0, 0, ang), tuple(f0 + V(aim)), lens), (st.dur, at(f1.lerp(f0, .5), push, ang + drift), tuple(f1.lerp(f0, .35) + V(aim)), lens * 1.03)], fstop=fstop, focus=lambda t: ft(t), shake=shake)
 def keylight(st, a, e=14, ang=50, col=(1, .86, .72), dist=1.5, size=.9, t=0., up=.75):
+    if getattr(st, 'warm', 0): e, col = e * 1.55, (1, .66, .38)
     f = face(a, t); d = looking(a, t); l = st.area(tuple(f + rot('Z', ang) @ d * dist + V((0, 0, up))), tuple(f), e, size, col); l.visible_glossy = False; return l
 def talkwave(t0, base, side='l', n=6, f=.32):
     """friendly wave: list of hand keys around `base`"""
@@ -55,7 +56,7 @@ def pinwall(st):
     for i, (y, z, w, h, c) in enumerate(((-.34, .14, .20, .27, 'p'), (-.08, .12, .24, .17, 'b'), (.22, .15, .21, .28, 'p'), (-.32, -.18, .16, .16, 'y'), (-.06, -.14, .20, .27, 'p'), (.18, -.17, .12, .12, 'o'), (.36, -.12, .13, .18, 'b'))):
         a = R.uniform(-5, 5); bx((1.674, -1.48 + y, 1.52 + z), (.004, w, h), mk(c, dict(p=(.62, .60, .54), b=(.06, .13, .26), y=(.75, .56, .12), o=(.75, .26, .06))[c]), a)
         if c != 'o': [bx((1.670, -1.48 + y + R.uniform(-.02, .02), 1.52 + z + h * q), (.002, w * R.uniform(.35, .75), .008), mk('ink' if c != 'b' else 'chalk', (.05, .06, .10) if c != 'b' else (.6, .7, .8)), a + R.choice((0, 0, 35, -35))) for q in (-.28, -.08, .12, .30)]
-def warm26(st, lamp=1.0): pinwall(st); looks.room26(st, lamp); st.expo = .55; a = st.area((-1.6, -2.2, 2.3), (.4, -.6, 1.0), 16 * lamp, 1.6, (.50, .62, 1)); a.visible_glossy = False; n = next(n for n in bpy.data.materials['NightWin'].node_tree.nodes if 'Emission Strength' in n.inputs or n.type == 'EMISSION'); (n.inputs['Emission Strength'] if 'Emission Strength' in n.inputs else n.inputs['Strength']).default_value = .28
+def warm26(st, lamp=1.0): pinwall(st); looks.room26(st, lamp, .20); st.expo = .80; g = st.spot((.30, -.95, 1.55), (1.69, -1.35, 1.35), 30 * lamp ** .5, 62, (1, .60, .30), .10, 1.0); g.visible_glossy = False; st.rimset = (.36, .58, 1); st.warm = 1; a = st.area((-1.6, -2.2, 2.3), (.4, -.6, 1.0), 5.0 * lamp ** .5, 1.6, (.26, .42, 1)); a.visible_glossy = False; n = next(n for n in bpy.data.materials['NightWin'].node_tree.nodes if 'Emission Strength' in n.inputs or n.type == 'EMISSION'); (n.inputs['Emission Strength'] if 'Emission Strength' in n.inputs else n.inputs['Strength']).default_value = .28
 PX, PY, PZ = .90, -.42, .757
 def drive_proto(p, dur, arm=None, wave=None, head=None, face_=None, lean=None):
     """arm(t) degrees, wave(t) degrees, head(t) (yaw, tilt), face_(t) -> (eyes, mouth), lean(t) rotation of the whole robot in degrees"""

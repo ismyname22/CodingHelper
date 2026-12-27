@@ -75,7 +75,7 @@ class Stage:
     def rim(s, exposure):
         """edge light from behind that only touches the man: keeps him readable in every set"""
         for k, a in s.actors.items():
-            if a.kind != 'human' or getattr(s, 'norim', False) or not getattr(a, 'obs', None): continue
+            if getattr(s, 'norim', False) or not getattr(a, 'obs', None): continue
             col = bpy.data.collections.new('RimOnly'); [col.objects.link(o) for o in a.obs if o.type == 'MESH' and not any(q in o.name for q in ('Eye', 'Lens'))]; W = a.world['head']; c = s.camera; N_ = len(W)
             l = s.area((0, 0, 2), (0, 0, 1), (s.rime * (2.6 if any(c.name.startswith('Ext') for c in bpy.data.collections) else 1)) * 2 ** -exposure, .9, s.rimc); l.visible_glossy = False; l.light_linking.receiver_collection = col; l.rotation_mode = 'QUATERNION'; pos = []
             for f in range(1, N_ + 1, 6): s.sc.frame_set(f); pos.append((c.matrix_world.translation.copy(), V(W[min(N_ - 1, f - 1)][0])))

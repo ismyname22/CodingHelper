@@ -35,7 +35,7 @@ def face(P):
     x = P.copy(); x[..., 0] = np.sqrt(x[..., 0] ** 2 + 1e-6); d = skull(P); d = smax(d, -ell(x, (EX, EY - .032, EZ), (.052, .040, .046)), .022)
     d = su(d, cap(P, (0, -.128, 1.650), (0, -.166, 1.600), .013, .019), .022); d = su(d, ell(P, (0, -.170, 1.592), (.027, .027, .023)), .014); d = su(d, ell(x, (.021, -.153, 1.586), (.014, .017, .013)), .008)
     e = ell(x, (.158, .016, 1.622), (.019, .034, .046)); e = smax(e, -ell(x, (.178, .008, 1.626), (.014, .019, .029)), .010); d = su(d, e, .016)
-    d = su(d, cap(P, (0, .020, 1.36), (0, .012, 1.54), .076, .070), .04); return d
+    d = su(d, cap(P, (0, .022, 1.34), (0, .014, 1.54), .071, .064), .030); return d
 def cheekline(P):
     """height of the upper beard edge round the head"""
     az = np.degrees(np.arctan2(np.abs(P[..., 0]), -P[..., 1] + .01)); return np.interp(az, [0, 8, 24, 42, 62, 80, 92, 180], [1.574, 1.576, 1.560, 1.553, 1.572, 1.612, 1.650, 1.655]), az
@@ -74,6 +74,11 @@ def skeleton(name):
     for b, (h, t) in J.items(): e = arm.edit_bones.new(b); e.head = h; e.tail = t
     for b, p in P.items(): arm.edit_bones[b].parent = arm.edit_bones[p]
     bpy.ops.object.mode_set(mode='OBJECT'); ao['toon'] = 1; return ao, J
+def restpos(o): n = len(o.data.vertices); c = np.empty(n * 3, np.float32); o.data.vertices.foreach_get('co', c); a = o.data.attributes.get('Rest') or o.data.attributes.new('Rest', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', c); return o
+def restnode(nt, scale): N = nt.nodes.new; a = N('ShaderNodeAttribute'); a.attribute_name = 'Rest'; mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = scale; nt.links.new(a.outputs['Vector'], mp.inputs[0]); return mp
+def bumpy(m, scale, strength, dist, detail=2):
+    """soft irregularities that stay on the surface"""
+    nt = m.node_tree; N = nt.nodes.new; L = nt.links.new; n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = detail; L(restnode(nt, scale).outputs[0], n.inputs[0]); bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = strength; bp.inputs['Distance'].default_value = dist; L(n.outputs[0], bp.inputs['Height']); L(bp.outputs[0], nt.nodes['Principled BSDF'].inputs['Normal']); return m
 def mesh(name, v, t, mat, ao, J, bones, soft, col=None):
     """soft: metres over which one bone hands over to the next"""
     ob = new_mesh(name, v, t, mat); me = ob.data
@@ -88,13 +93,13 @@ def mesh(name, v, t, mat, ao, J, bones, soft, col=None):
             for q in np.unique(w):
                 if q > .015: g.add(np.where(w == q)[0].tolist(), float(q), 'REPLACE')
     if col is not None: a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[col, np.ones(len(v))].astype(np.float32).ravel())
-    m = ob.modifiers.new('arm', 'ARMATURE'); m.object = ao; m.use_deform_preserve_volume = True; ob.parent = ao; return ob
+    m = ob.modifiers.new('arm', 'ARMATURE'); m.object = ao; m.use_deform_preserve_volume = 'Torso' not in name; ob.parent = ao; return restpos(ob)
 def skinmat(name, rough=.52):
     if name in bpy.data.materials: return bpy.data.materials[name]
-    m, nt, b = nodes(name); setp(b, rough=rough); a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; nt.links.new(a.outputs[0], b.inputs['Base Color']); return m
+    m, nt, b = nodes(name); setp(b, rough=rough); a = nt.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; nt.links.new(a.outputs[0], b.inputs['Base Color']); setp(b, sss=.30, spec=.42); b.inputs['Subsurface Radius'].default_value = (1, .32, .18); b.inputs['Subsurface Scale'].default_value = .014; return bumpy(m, (55, 55, 55), .10, .002, 3)
 def strands(m, col):
     """combed hair: noise stretched downwards drives colour and a fine relief"""
-    nt = m.node_tree; N = nt.nodes.new; L = nt.links.new; b = nt.nodes['Principled BSDF']; tc = N('ShaderNodeTexCoord'); mp = N('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (330, 330, 26); L(tc.outputs['Object'], mp.inputs[0]); n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = 3; n.inputs['Distortion'].default_value = .6; L(mp.outputs[0], n.inputs[0]); r = N('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position, e[1].position = .34, .68; e[0].color = (*[c * .45 for c in col], 1); e[1].color = (*[min(1, c * 2.1 + .002) for c in col], 1); L(n.outputs[0], r.inputs[0]); L(r.outputs[0], b.inputs['Base Color']); bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .35; bp.inputs['Distance'].default_value = .0014; L(n.outputs[0], bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
+    nt = m.node_tree; N = nt.nodes.new; L = nt.links.new; b = nt.nodes['Principled BSDF']; mp = restnode(nt, (330, 330, 26)); n = N('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = 3; n.inputs['Distortion'].default_value = .6; L(mp.outputs[0], n.inputs[0]); r = N('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].position, e[1].position = .34, .68; e[0].color = (*[c * .45 for c in col], 1); e[1].color = (*[min(1, c * 2.1 + .002) for c in col], 1); L(n.outputs[0], r.inputs[0]); L(r.outputs[0], b.inputs['Base Color']); bp = N('ShaderNodeBump'); bp.inputs['Strength'].default_value = .35; bp.inputs['Distance'].default_value = .0014; L(n.outputs[0], bp.inputs['Height']); L(bp.outputs[0], b.inputs['Normal'])
 SKIN = A3(.72, .400, .270)
 def skincol(v):
     c = np.tile(SKIN, (len(v), 1)); x = np.abs(v[:, 0]); r = np.exp(-(((x - .082) / .034) ** 2 + ((v[:, 2] - 1.585) / .026) ** 2)) * (v[:, 1] < -.04) * .50 + np.exp(-(np.linalg.norm(v - A3(0, -.185, 1.592), axis=1) / .032) ** 2) * .45 + (x > .150) * (np.abs(v[:, 2] - 1.622) < .06) * .35; r = np.clip(r, 0, .7)[:, None]
@@ -108,11 +113,13 @@ def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair=(
     surf = (lambda P: np.minimum(np.minimum(beard(P, False) - .002, face(P)), tash(P))) if beard_on else face
     facial(name, ao, surf, hm, skin, beard_on); specs(name, ao, black, grey)
     # --- body
-    cl = simple(name + 'Shirt', color=shirt, rough=.82); jn = simple(name + 'Jeans', color=pants, rough=.85)
+    cl = bumpy(simple(name + 'Shirt', color=shirt, rough=.82), (22, 22, 13), .45, .016, 2); jn = simple(name + 'Jeans', color=pants, rough=.85)
     def sh_(P):
         d = ell(P, (0, .004, 1.215), (.200, .130, .150)); d = su(d, ell(P, (0, -.012, 1.03), (.164, .134, .160)), .10); d = su(d, rbox(P, (0, -.002, .895), (.164, .122, .10), .09), .08)
         x = P.copy(); x[..., 0] = np.sqrt(x[..., 0] ** 2 + 1e-6); d = su(d, cap(x, (.04, .014, 1.335), (.205, .006, 1.292), .058, .074), .06); d = su(d, cap(P, (0, .014, 1.30), (0, .014, 1.385), .100, .088), .05); d = su(d, cap(x, (.205, .006, 1.292), (.300, .010, 1.166), .074, .076), .05); d = smax(d, P[..., 2] - (1.378 + .20 * (P[..., 1] - .014)), .004)
-        a, b = A3(.205, .004, 1.305), A3(.365, .012, 1.075); n = (b - a) / np.linalg.norm(b - a); cut = (x - (a + (b - a) * .60)) @ n; d = np.where(x[..., 0] > .17, smax(d, cut, .008), d); return smax(d, .835 - P[..., 2], .010)
+        a, b = A3(.205, .004, 1.305), A3(.365, .012, 1.075); n = (b - a) / np.linalg.norm(b - a); cut = (x - (a + (b - a) * .60)) @ n; d = np.where(x[..., 0] > .17, smax(d, cut, .008), d); X, Y, Z = x[..., 0], P[..., 1], P[..., 2]; rg = lambda q: (1 - np.abs(np.sin(q))) ** 2; sg = np.sign(P[..., 0])
+        d = d - .0085 * rg(52 * (Z - .30 * X * (1 + .3 * sg) + .012 * np.sin(17 * X + 3 * sg) + .10 * Y)) * ss(.855, .90, Z) * ss(1.09, .97, Z) * (.35 + .65 * ss(.02, .13, X)); d = d - .0085 * rg(42 * (Z - .95 * (X - .16) + .02 * sg * Y)) * ss(.105, .155, X) * ss(1.12, 1.18, Z) * ss(1.31, 1.25, Z) * ss(.33, .27, X)
+        return smax(d, .835 - P[..., 2], .010)
     v, t = sculpt(sh_, (-.36, -.17, .82), (.36, .18, 1.42), .0065); T = ('pelvis', 'spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r'); mesh(name + 'Torso', v, t, cl, ao, J, T, .035)
     def col_(P): R = np.hypot(P[..., 0] / 1.10, P[..., 1] - .014); zc = 1.378 + .20 * (P[..., 1] - .014); return np.hypot(R - .0845, (P[..., 2] - zc) * .62) - .0085
     v, t = sculpt(col_, (-.12, -.12, 1.34), (.12, .14, 1.43), .0035); mesh(name + 'Collar', v, t, simple(name + 'Rib', color=[c * .75 for c in shirt], rough=.85), ao, J, ('spine_03', 'neck_01'), .03)
@@ -141,9 +148,12 @@ def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair=(
         def sole(P): return smax(su(ell(P * A3(1, 1, 0) + A3(0, 0, .02), (fx, -.095, .02), (.064, .110, .5)), ell(P * A3(1, 1, 0) + A3(0, 0, .02), (fx, .022, .02), (.057, .074, .5)), .05), np.abs(P[..., 2] - .014) - .014, .006)
         v, t = sculpt(shoe, (fx - .08, -.22, .0), (fx + .08, .12, .14), .005); mesh(f'{name}Shoe{s.upper()}', v, t, simple('ToonShoe', color=(.74, .72, .68), rough=.6), ao, J, (f'foot_{s}', f'ball_{s}'), .02); v, t = sculpt(sole, (fx - .09, -.23, -.01), (fx + .09, .13, .04), .005); mesh(f'{name}Sole{s.upper()}', v, t, simple('ToonSole', color=(.80, .22, .04), rough=.6), ao, J, (f'foot_{s}', f'ball_{s}'), .02)
     return ao
-def rigid(ob, ao, bone): ob.vertex_groups.new(name=bone).add(range(len(ob.data.vertices)), 1, 'REPLACE'); m = ob.modifiers.new('arm', 'ARMATURE'); m.object = ao; ob.parent = ao; return ob
+def irisgrad(m):
+    if 'grad' in m.node_tree.nodes: return
+    nt = m.node_tree; N = nt.nodes.new; L = nt.links.new; a = N('ShaderNodeAttribute'); a.attribute_name = 'Rest'; s = N('ShaderNodeSeparateXYZ'); L(a.outputs['Vector'], s.inputs[0]); g = N('ShaderNodeMapRange'); g.name = 'grad'; g.inputs['From Min'].default_value = EZ - .021; g.inputs['From Max'].default_value = EZ + .017; L(s.outputs[2], g.inputs[0]); r = N('ShaderNodeValToRGB'); e = r.color_ramp.elements; e[0].color = (.52, .235, .062, 1); e[1].color = (.055, .020, .007, 1); L(g.outputs[0], r.inputs[0]); L(r.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
+def rigid(ob, ao, bone): ob.vertex_groups.new(name=bone).add(range(len(ob.data.vertices)), 1, 'REPLACE'); m = ob.modifiers.new('arm', 'ARMATURE'); m.object = ao; ob.parent = ao; return restpos(ob)
 def facial(name, ao, surf, hm, skin, beard_on):
-    lid = simple('ToonLid', color=tuple(SKIN * A3(.92, .80, .76)), rough=.5); lash = simple('ToonLash', color=(.02, .012, .010), rough=.6); white = simple('ToonWhite', color=(.86, .85, .82), rough=.16); iris = simple('ToonIris', color=(.150, .060, .018), rough=.15); ring = simple('ToonRing', color=(.030, .012, .006), rough=.15); pup = simple('ToonPupil', color=(.004, .003, .003), rough=.08); spark = emissive('ToonSpark', (1, 1, 1), 3.0)
+    lid = simple('ToonLid', color=tuple(SKIN * A3(.92, .80, .76)), rough=.5); lash = simple('ToonLash', color=(.02, .012, .010), rough=.6); white = simple('ToonWhite', color=(.86, .85, .82), rough=.16); iris = simple('ToonIris', color=(.150, .060, .018), rough=.15); irisgrad(iris); ring = simple('ToonRing', color=(.030, .012, .006), rough=.15); pup = simple('ToonPupil', color=(.004, .003, .003), rough=.08); spark = emissive('ToonSpark', (1, 1, 1), 3.0)
     for s, q in (('l', 1), ('r', -1)):
         C = A3(q * EX, EY, EZ); n, m = 48, 40; V, F, M = [], [], []            # polar sphere, pole = looking direction; ring angles chosen so that the iris has a crisp edge
         A = np.radians(np.r_[0, 7, 13.0, 13.4, 19, 24.6, 25.0, 28.6, 29.0, np.linspace(36, 180, 22)])

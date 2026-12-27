@@ -3,7 +3,7 @@ import sys, os, time, json; sys.path.insert(0, os.path.dirname(os.path.abspath(_
 from film2 import *
 import film2
 def make2(id):
-    d = F[id]; st = Stage(d['dur'], seed=sum(map(ord, id)) + 7); st.expo = 0; st.norim = True; st.lines, st.cues = [], []; d['fn'](st); os.makedirs(SCR + '/meta', exist_ok=True); json.dump(dict(dur=d['dur'], lines=st.lines, cues=st.cues), open(f'{SCR}/meta/{id}.json', 'w')); return st, d
+    d = F[id]; st = Stage(d['dur'], seed=sum(map(ord, id)) + 7); st.expo = 0; st.rime = float(os.environ.get('RIME', 95)); st.lines, st.cues = [], []; d['fn'](st); st.rimc = getattr(st, 'rimset', (.62, .78, 1)); os.makedirs(SCR + '/meta', exist_ok=True); json.dump(dict(dur=d['dur'], lines=st.lines, cues=st.cues), open(f'{SCR}/meta/{id}.json', 'w')); return st, d
 if __name__ == '__main__':
     a = sys.argv
     if a[1] == 'list': print(' '.join(ORDER)); sys.exit()

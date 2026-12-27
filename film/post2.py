@@ -32,12 +32,16 @@ def tidy(C, z, between):
     if between:
         e = ((cv2.dilate(zz, K3) - cv2.erode(zz, K3)) > .05 * zz + .015).astype(np.uint8); e = cv2.GaussianBlur(cv2.dilate(e, K3).astype(F32), (0, 0), .8); q = med(med(L, 5), 3); L = L + (q - L) * e[..., None]
     return np.maximum(np.expm1(L) / 4, 0)
+def punch(C):
+    """film contrast with soft shoulder, richer colours in the middle tones, skin protected"""
+    C = np.clip(C, 0, 1); L = (C @ np.array([.2126, .7152, .0722], F32))[..., None]; S = L * L * (3 - 2 * L); N = L + (S - L) * .42; C = C * (N / np.maximum(L, 1e-4)) ** .9; s = C.max(-1, keepdims=True) - C.min(-1, keepdims=True); return N + (C - N) * (1 + .26 * np.clip(1 - s * 1.3, 0, 1))
 def finish2(id, f):
     C, v, z = post.frame(id, f); C = tidy(C, z, f not in post.frames(id)); expo = post.cam(id)[1]; C = post.mblur(C, np.clip(v, -90, 90).astype(F32), z.astype(F32), .42); t = (f - 1) / 24
     if id in post.EXT: C = post.haze(id, f, C, z)
     if id in post.SWARM: C = post.lights(id, f, C, z, expo)
     C = post.bloom(C * 2 ** expo, .06); g, wh = gain2(id, t); C = C * (g ** 2.2); C = np.ascontiguousarray(np.clip(C, 0, 500), F32); post.tone().applyRGB(C); C = cv2.resize(C, (W, H), interpolation=cv2.INTER_LANCZOS4); b = cv2.GaussianBlur(C, (0, 0), 1.7); C = C + np.clip((C - b) * .85, -.07, .07)
     L3 = (C @ np.array([.2126, .7152, .0722], F32))[..., None]; m = 1.16 - .16 * np.clip(L3 * 1.2 - .5, 0, 1); C = L3 + (C - L3) * m          # clear, friendly colours
+    C = punch(C)
     if id[:2] <= '07' or id[:2] == '33': C = C * np.array([1.015, 1.0, .975], F32)
     else: C = C + np.clip(1 - L3 * 2.6, 0, 1) * np.array([-.004, .001, .010], F32) * g
     C = C + .10 * C * (1 - np.clip(C, 0, 1)) ** 2; x, y = post.grid(H, W); r2 = ((x / W - .5) ** 2 * 1.1 + (y / H - .5) ** 2 * .9); C = C * (1 - .30 * np.clip(r2 - .06, 0, 1))[..., None]; C = C * (1 - wh) + wh
