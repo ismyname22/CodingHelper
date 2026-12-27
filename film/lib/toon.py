@@ -26,7 +26,7 @@ def sculpt(f, lo, hi, h):
         S = np.stack([np.bincount(E[:, 0], v[E[:, 1], k], len(v)) for k in range(3)], 1) / n[:, None] - v; nn = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6); v = v + .6 * (S - nn * (S * nn).sum(1, keepdims=True)) + .12 * nn * (S * nn).sum(1, keepdims=True)
     return v, t
 # ------------------------------------------------------------------ head
-EY, EX, EZ, ER = -.100, .058, 1.640, .0485
+EY, EX, EZ, ER = -.100, .058, 1.640, .0485; IRIS = 1.0; MW = .037
 def skull(P):
     x = P.copy(); x[..., 0] = np.sqrt(x[..., 0] ** 2 + 1e-6)
     d = su(ell(P, (0, .014, 1.690), (.148, .162, .150)), ell(P, (0, -.012, 1.548), (.124, .126, .112)), .09); d = su(d, ell(x, (.066, -.088, 1.572), (.046, .040, .040)), .05); d = su(d, ell(x, (.050, -.112, 1.702), (.052, .026, .018)), .045)
@@ -142,7 +142,7 @@ def chestprint(name, txt, f, mat, ao, J):
     V = np.array([v.co for v in bm.verts]); F = [[v.index for v in q.verts] for q in bm.faces]; bm.free(); X, Z = V[:, 0] * 1.0, 1.205 + V[:, 1]; Y = front(f, X, Z) - .0035; return mesh(name + 'Print', np.c_[X, Y, Z], np.array(F), mat, ao, J, ('spine_02', 'spine_03'), .05)
 def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair_=(.020, .012, .009), beard_on=True, young=False, child=False):
     ao, J = skeleton(name); skin = skinmat('ToonSkin'); hm = simple(name + 'Hair', color=hair_, rough=.62); black = simple('ToonFrame', color=(.012, .012, .014), rough=.28); grey = simple('ToonTemple', color=(.26, .28, .31), rough=.4)
-    v, t = sculpt(kface if child else face, (-.20, -.215, 1.34), (.20, .20, 1.86), .0045); mesh(name + 'Head', v, t, skin, ao, J, ('head', 'neck_01'), .03, skincol(v))
+    v, t = sculpt(kface if child else face, (-.21, -.255, 1.34), (.21, .20, 1.86), .0045); mesh(name + 'Head', v, t, skin, ao, J, ('head', 'neck_01'), .03, skincol(v))
     if beard_on:
         bf = (lambda P: su(beard(P), tash(P), .010)); v, t = sculpt(bf, (-.18, -.23, 1.38), (.18, .06, 1.67), .0038); strands(hm, hair_); mesh(name + 'Beard', v, t, hm, ao, J, 'head', 0)
     if child: strands(hm, hair_); v, t = sculpt(hair, (-.27, -.20, 1.34), (.27, .24, 1.92), .0050); mesh(name + 'Curls', v, t, hm, ao, J, 'head', 0); [tube(f'{name}Tie{q}', [(q * .166 + .020 * math.cos(a), .016 + .020 * math.sin(a), 1.592) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)], [.008] * 14, simple('KidTie', color=(.70, .72, .80), rough=.6), ao, 'head', closed=True) for q in (1, -1)]
@@ -193,10 +193,10 @@ def facial(name, ao, surf, hm, skin, beard_on):
     lid = simple('ToonLid', color=tuple(SKIN * A3(.92, .80, .76)), rough=.5); lash = simple('ToonLash', color=(.02, .012, .010), rough=.6); white = simple('ToonWhite', color=(.86, .85, .82), rough=.16); iris = simple('ToonIris', color=(.150, .060, .018), rough=.15); irisgrad(iris); ring = simple('ToonRing', color=(.030, .012, .006), rough=.15); pup = simple('ToonPupil', color=(.004, .003, .003), rough=.08); spark = emissive('ToonSpark', (1, 1, 1), 3.0)
     for s, q in (('l', 1), ('r', -1)):
         C = A3(q * EX, EY, EZ); n, m = 48, 40; V, F, M = [], [], []            # polar sphere, pole = looking direction; ring angles chosen so that the iris has a crisp edge
-        A = np.radians(np.r_[0, 7, 13.0, 13.4, 19, 24.6, 25.0, 28.6, 29.0, np.linspace(36, 180, 22)])
+        A = np.radians(np.r_[0, 7, *(IRIS * np.array((13.0, 13.4, 19, 24.6, 25.0, 28.6, 29.0))), np.linspace(40, 180, 22)])
         for a in A: V += [C + ER * A3(math.sin(a) * math.cos(b), -math.cos(a), math.sin(a) * math.sin(b)) for b in np.linspace(0, 2 * math.pi, n, endpoint=False)]
         for j in range(len(A) - 1):
-            mi = 0 if A[j + 1] <= math.radians(13.2) else 1 if A[j + 1] <= math.radians(24.8) else 2 if A[j + 1] <= math.radians(28.8) else 3
+            mi = 0 if A[j + 1] <= math.radians(13.2 * IRIS) else 1 if A[j + 1] <= math.radians(24.8 * IRIS) else 2 if A[j + 1] <= math.radians(28.8 * IRIS) else 3
             for i in range(n): F.append([j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n]); M.append(mi)
         o = new_mesh(f'{name}Eye{s}', V, F, pup); [o.data.materials.append(k) for k in (iris, ring, white)]; o.data.polygons.foreach_set('material_index', M); rigid(o, ao, f'eye_{s}')
         for nme, up, bone in (('LidU', 1, f'lidu_{s}'), ('LidL', -1, f'lidl_{s}')):   # half shells that turn round the eyeball
@@ -227,7 +227,7 @@ def facial(name, ao, surf, hm, skin, beard_on):
     # --- mouth: lips, teeth, tongue as one sheet lying on the beard
     lipm = simple('ToonLip', color=(.50, .185, .140), rough=.42); dark = simple('ToonMouth', color=(.045, .006, .008), rough=.8); tooth = simple('ToonTooth', color=(.86, .84, .78), rough=.3); tong = simple('ToonTongue', color=(.52, .10, .095), rough=.5); nu = 36; MZ = 1.531
     def mouth(smile=0, open=0, wide=0, pucker=0, sad=0, press=0, lop=0):
-        rows = []; a = .037 * (1 + .30 * smile + .20 * wide - .38 * pucker + .02 * sad - .06 * open)
+        rows = []; a = MW * (1 + .30 * smile + .20 * wide - .38 * pucker + .02 * sad - .06 * open)
         for r in range(12):
             for i in range(nu + 1):
                 u = i / nu * 2 - 1; arc = math.sqrt(max(0, 1 - u * u)); c = 1 - u * u; mid = MZ + smile * (.017 * u * u - .004) - sad * (.013 * u * u - .004) + lop * .008 * u + .0005 * math.cos(3 * math.pi * u) * c * (1 - min(1, open))
