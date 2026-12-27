@@ -1,5 +1,5 @@
 """Procedural performance system shared by the human and the robot. All motion is evaluated per frame and baked to keyframes."""
-import bpy, math, random, numpy as np
+import bpy, os, math, random, numpy as np
 from mathutils import Vector, Matrix, Quaternion
 FPS = 24
 V = Vector
@@ -92,6 +92,9 @@ class Actor:
                 if len(w) > 32:
                     r = math.sqrt(float((w ** 2).mean())); env[i] = max(env[i], min(1, r * 9 * g)); sp = np.abs(np.fft.rfft(w * np.hanning(len(w)))); fr = np.fft.rfftfreq(len(w), 1 / sr); b1 = sp[(fr > 300) & (fr < 900)].sum(); b2 = sp[(fr > 1600) & (fr < 3200)].sum(); wide[i] = np.clip(b2 / (b1 + 1e-6) * 1.3 - .35, -1, 1) * min(1, r * 14)
         env = np.convolve(np.pad(env, 1, mode='edge'), [.22, .56, .22], 'valid'); wide = np.convolve(np.pad(wide, 1, mode='edge'), [.25, .5, .25], 'valid')
+        on = env > .08
+        if on.sum() > 8:       # use the voice's own range: its brightest sounds spread the lips, its darkest ones round them
+            lo, mid, hi = np.percentile(wide[on], [12, 50, 88]); wide = np.where(on, np.clip((wide - mid) / max(hi - lo, .05) * 1.5, -1, 1) * np.clip(env * 2.2, 0, 1), 0); wide = np.convolve(np.pad(wide, 1, mode='edge'), [.22, .56, .22], 'valid')
         talk = np.convolve(env, np.ones(9) / 9, 'same')
         # blinks
         bl = np.zeros(N); times = s.blinks
@@ -246,7 +249,7 @@ class Actor:
             K['press'] = g('press')
             sm = g('smile') * (1 - .45 * np.clip(talk * 2.2, 0, 1)); K['smile'] = sm      # nobody speaks through a full grin
             for q in 'LR':
-                K['blink' + q] = np.maximum(np.maximum(g('blink' + q), np.clip(-lids / 22, 0, 1) * .40), bl * 1.0); K['squint' + q] = g('squint' + q) + g('squint') + sm * .42
+                K['blink' + q] = np.maximum(np.maximum(g('blink' + q), np.clip(-lids / 22, 0, 1) * .24), bl * 1.0); K['squint' + q] = g('squint' + q) + g('squint') + sm * .16
                 for e in ('browUp', 'browIn', 'browDn', 'wide_'): 
                     if e in X: K[e.rstrip('_') + q] = K.get(e + q, z) + X[e]
                 K['browUp' + q] = K.get('browUp' + q, z) + talk * .22 * np.array([max(0, wob(t, s.seed + 21, .6)) for t in ts])
