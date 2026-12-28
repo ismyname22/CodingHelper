@@ -51,7 +51,7 @@ def screwdriver():
 PIX = bool(os.environ.get('PIX'))
 def cosy(st, lamp=1.0):
     """feature-animation version: evening lamp light in a warm, lived-in room, a little blue from the window"""
-    import pixset; pixset.cosy26(); st.mon.data.energy = .35; st.expo = .55; st.rimset = (1, .62, .34); st.warm = 1
+    import pixset; pixset.cosy26(); st.mon.data.energy = .35; st.expo = .55; st.rimset = (.46, .66, 1); st.warm = 1
     for l, t, e, z, c in (((-.9, -2.0, 2.2), (.7, -.7, 1.1), 11, 1.3, (1, .70, .42)), ((1.5, -2.2, 2.1), (.6, -.8, 1.1), 5, .9, (1, .60, .32)), ((-1.5, -.5, 1.9), (.7, -.9, 1.1), 3.0, .8, (.45, .60, 1))): a = st.area(l, t, e * lamp ** .5, z, c); a.visible_glossy = False
 def pinwall(st):
     """sketches, photos and notes on the wall behind him"""
@@ -85,7 +85,7 @@ def kid(st, look, x=.42, y=-1.0, draw=True, yaw=180, **k):
     """a child stands beside him at the desk and draws the robot she would like to have"""
     c = st.cast('Kid'); d = st.dur; e = dict(eyewide=.75, browUp=.25, smile=.35); e.update(k); up = .15 if PIX else 0; c.set(pos=(x, y, up), yaw=yaw, lean=8, look=look); c.expr(**e); kidart(st, (x + .02, -.66, .7605), 6, -90, .17); at = lambda t: (x - .04 + .03 * math.sin(t * 5.1), -.60 + .022 * math.sin(t * 7.3), .80)
     if draw: c.hands('r', [(t, at(t), (-.2, .85, -.45), (-.5, 0, -.8)) for t in np.arange(0, d + .1, .1)], curl=.6)
-    if not (PIX and yaw > 200): c.hands('l', [(0, (x + .12, -.64, .785) if not PIX else (x + .19, -.70, .787), (-.2, .95, -.1), (0, 0, -1))], curl=.12 if not PIX else .2)
+    if not (PIX and (yaw > 200 or not draw)): c.hands('l', [(0, (x + .12, -.64, .785) if not PIX else (x + .19, -.70, .787), (-.2, .95, -.1), (0, 0, -1))], curl=.12 if not PIX else .2)
     if up:          # a step stool and a soft light at her eye level
         import pixset; from robot import simple; bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y - .02, up / 2)); q = bpy.context.object; q.scale = (.42, .34, up); q.data.materials.append(simple('Stool', color=(.30, .13, .05), rough=.6)); b = q.modifiers.new('b', 'BEVEL'); b.width = .012; b.segments = 3; l = st.area((x - .35, y + .75, 1.35), (x, y, 1.12), 3.4, .5, (1, .80, .60)); l.visible_glossy = False; g = bpy.data.collections.new('KidLight'); [g.objects.link(o) for o in c.obs]; l.light_linking.receiver_collection = g
     return c
@@ -96,10 +96,10 @@ def f01a(st):
     warm26(st, .55); m = st.cast('Young'); d = st.dur; k1, k2 = 3.3, 4.9; wk = lambda t: ease(t / .4) * (1 - ease((t - k1) / .3)) + ease((t - k2) / .4) * (1 - ease((t - d + 1.5) / .3)); tw = lambda t: wk(t) * 30 * math.sin(t * 7.5)
     ystand(m, .94, -1.02, look=[(0, (PX, PY, .90)), (k1 + .1, (PX, PY, .90)), (k1 + .5, (PX, PY, 1.02)), (k2 - .2, (PX, PY, 1.02)), (k2 + .2, (PX, PY, .90)), (d - 1.4, (PX, PY, .90)), (d - .9, (PX, PY, 1.02))], lean=[(0, 21), (k1, 21), (k1 + .6, 10), (k2 - .3, 10), (k2 + .3, 21), (d - 1.5, 20), (d - .8, 11)], tilt=[(0, 4), (k1, 4), (k1 + .6, -12), (k2 - .3, 9), (k2 + .3, 3), (d - 1.4, 3), (d - .8, -9)])
     p = proto_at(st, (PX, PY, PZ), -30); nonote(p); proto_face(p, lambda t: (.0, .0), d); B = V((PX + .115, PY - .02, .90)); r_ = lambda t: B + V((.075, -.13, .045)) * (1 + .9 * (1 - wk(t)))
-    m.hands('r', [(t, tuple(r_(t) + V((0, 0, .006 * math.sin(t * 15) * wk(t)))), (-.52, .80, -.25), tuple(V((-.62, -.30, -.55)) + V((0, 0, .55)) * math.sin(math.radians(tw(t) * 1.6)))) for t in np.arange(0, d + .1, .1)], curl=.62); m.hands('l', [(t, (PX - .185, PY - .14, .93 + .010 * math.sin(t * 2.1)), (.45, .85, -.1), (.9, 0, -.3)) for t in np.arange(0, d + .1, .2)], curl=.34)
+    m.hands('r', [(t, tuple(r_(t) + V((0, 0, .006 * math.sin(t * 15) * wk(t)))), (-.52, .80, -.25), tuple(V((-.62, -.30, -.55)) + V((0, 0, .55)) * math.sin(math.radians(tw(t) * 1.6)))) for t in np.arange(0, d + .1, .1)], curl=.62); m.hands('l', [(t, (PX - (.185 if not PIX else .158), PY - (.14 if not PIX else .10), .93 + .010 * math.sin(t * 2.1)), (.45, .85, -.1), (.9, 0, -.3)) for t in np.arange(0, d + .1, .2)], curl=.34)
     m.expr(browIn=[(0, .5), (k1, .5), (k1 + .5, .1), (k2, .5), (d - 1.2, .1)], browUp=[(k1, 0), (k1 + .6, .8), (k2, 0), (d - 1.3, 0), (d - .8, .9)], squint=[(0, .4), (k1, .4), (k1 + .4, 0), (k2, .4), (d - 1.3, 0)], press=[(0, .6), (k1, .6), (k1 + .4, 0), (k2, .6), (d - 1.4, 0)], smile=[(k1 + .2, 0), (k1 + .9, .5), (k2, .1), (d - 1.2, .1), (d - .6, .8)]); m.blinks = [1.6, k1 + .3, k2 + 1.2, d - .9]
-    kid(st, [(0, (.12, -.62, .80)), (k1 + .3, (.12, -.62, .80)), (k1 + .8, (PX, PY, 1.0)), (k2 + .6, (PX, PY, 1.0)), (k2 + 1.2, (.12, -.62, .80)), (d - 1.1, (.12, -.62, .80)), (d - .6, (PX, PY, 1.0))], x=.40, y=-1.04, yaw=212, smile=[(0, .3), (k1 + 1, .8), (d - .8, .4), (d, 1)]); st.bake(); o = screwdriver().parent or bpy.data.objects['Drv']; carry(st, o, m, 'r', (.085, .040, 0), lambda t: (78, tw(t), 14)); animate(p['Proto'], 'rotation_euler', 2, lambda t: math.radians(-30 + 1.6 * wk(t) * math.sin(t * 7.5)), d); animate(p['Proto'], 'rotation_euler', 1, lambda t: math.radians(.9 * wk(t) * math.sin(t * 7.5 + 1)), d); st.lines.append(('n1', 1.4)); [cue(st, 'screw', t) for t in np.arange(.5, d - 1.5, .42) if wk(t) > .7]; cue(st, 'set', d - 1.15)
-    keylight(st, m, 5.0, 55, dist=1.0, size=.6, t=1); st.cam([(0, (-.72, -.42, 1.50), (.70, -.80, 1.13), 25), (d, (-.42, -.38, 1.36), (.78, -.80, 1.15), 25)], fstop=3.0, focus=lambda t: tuple(face(m, t)))
+    kid(st, [(0, (.12, -.62, .80)), (k1 + .3, (.12, -.62, .80)), (k1 + .8, (PX, PY, 1.0)), (k2 + .6, (PX, PY, 1.0)), (k2 + 1.2, (.12, -.62, .80)), (d - 1.1, (.12, -.62, .80)), (d - .6, (PX, PY, 1.0))], x=.40, y=-1.04, yaw=212, browUp=.7, browIn=.35, smile=[(0, .3), (k1 + 1, .8), (d - .8, .4), (d, 1)]); st.bake(); o = screwdriver().parent or bpy.data.objects['Drv']; carry(st, o, m, 'r', (.085, .040, 0), lambda t: (78, tw(t), 14)); animate(p['Proto'], 'rotation_euler', 2, lambda t: math.radians(-30 + 1.6 * wk(t) * math.sin(t * 7.5)), d); animate(p['Proto'], 'rotation_euler', 1, lambda t: math.radians(.9 * wk(t) * math.sin(t * 7.5 + 1)), d); st.lines.append(('n1', 1.4)); [cue(st, 'screw', t) for t in np.arange(.5, d - 1.5, .42) if wk(t) > .7]; cue(st, 'set', d - 1.15)
+    keylight(st, m, 5.0, 55, dist=1.0, size=.6, t=1); st.cam([(0, (-.72, -.42, 1.50), (.70, -.80, 1.13), 25), (d, (-.42, -.38, 1.36), (.78, -.80, 1.15), 25)] if not PIX else [(0, (-.34, -.12, 1.38), (.72, -.93, 1.15), 21), (d, (-.20, -.15, 1.33), (.74, -.95, 1.17), 22.5)], fstop=3.0 if not PIX else 4.5, focus=lambda t: tuple(face(m, t)))
 @shot('01b', 5.5)
 def f01b(st):
     """it wakes: a flicker, half open eyes, a look around, up to him, a smile"""
@@ -204,9 +204,9 @@ def mugman(st, m, keys, yaw=56, side='r', x=-.80, y=2.9):
     for t in T:
         W = m.world['head']; p, G = W[min(len(W) - 1, int(round(t * FPS)))]; F_ = G @ V((0, -1, 0)); lip = face(m, t) + F_ * .055 + G @ V((0, 0, -.115)); F_ = (F_ * V((1, 1, 0))).normalized(); a = math.radians(th(t)); A = U * math.cos(a) - F_ * math.sin(a); P_ = F_ * math.cos(a) + U * math.sin(a); B = lip - A * .0945 + P_ * .040; pose.append((rest.lerp(B, near(t)), A, P_, F_))
     at = lambda t: pose[min(len(pose) - 1, int(round(t * FPS)))]
-    def wrist(t): B, A, P_, F_ = at(t); r_ = V((F_.y, -F_.x, 0)); d = (-r_ * .60 + P_ * .22 + A * .70).normalized(); n = -P_ * .85 - r_ * .50; n = (n - d * n.dot(d)).normalized(); return tuple(B + A * .027 - n * .058 - d * .080), tuple(d), tuple(n)
+    def wrist(t): B, A, P_, F_ = at(t); r_ = V((F_.y, -F_.x, 0)); d = (-r_ * .60 + P_ * .22 + A * .70).normalized(); n = -P_ * .85 - r_ * .50; n = (n - d * n.dot(d)).normalized(); return tuple(B + A * (.027 if not PIX else -.014) - n * .058 - d * .080), tuple(d), tuple(n)
     m.hands(side, [(t, *wrist(t)) for t in np.arange(0, st.dur + .01, .125)], curl=.50, pole=(-.75, .15, -1)); st.bake(); g = mk(st, kit.mug, None, 'Mug'); g.rotation_mode = 'QUATERNION'; W = m.world['hand_r']; d_, n_, _ = m.hf['r']
-    def gp(t): i = min(len(pose) - 1, int(round(t * FPS))); p, G = W[min(len(W) - 1, i)]; return tuple(p + G @ d_ * .080 + G @ n_ * .058 - pose[i][1] * .027)
+    def gp(t): i = min(len(pose) - 1, int(round(t * FPS))); p, G = W[min(len(W) - 1, i)]; return tuple(p + G @ d_ * .080 + G @ n_ * .058 - pose[i][1] * (.027 if not PIX else -.014))
     def gq(t): B, A, P_, F_ = at(t); r_ = V((F_.y, -F_.x, 0)); q = (-r_ * .80 - P_ * .60).normalized(); q = (q - A * q.dot(A)).normalized(); return tuple(Matrix((q, A.cross(q), A)).transposed().to_quaternion())
     animate(g, 'location', None, gp, st.dur); animate(g, 'rotation_quaternion', None, gq, st.dur); return g
 @shot('10a', lambda: D('m2') + 5.6)

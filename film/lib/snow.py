@@ -198,7 +198,7 @@ def build(name='Man', shirt=None, pants=None, tone=(.62, .355, .235), **k):
         for sl in O[n].material_slots:
             for q in sl.material.node_tree.nodes:
                 if q.type == 'BSDF_PRINCIPLED': q.inputs['Subsurface Weight'].default_value = w; q.inputs['Base Color'].default_value = (*c, 1) if c else q.inputs['Base Color'].default_value
-    T.EX, T.EY, T.EZ = float(ec['l'][0]), float(ec['l'][1]), float(ec['l'][2]); hm = hairmat(name + 'Strand', .80, .45, .42); beard(name, O['head'], base, hm); bpy.data.objects[name + 'BeardHair'].parent = ao; specs(name, ao, ec); O['eyebrows'].data.materials[0] = BROW(); thin(O['eyebrows'], .70); return ao
+    T.EX, T.EY, T.EZ = float(ec['l'][0]), float(ec['l'][1]), float(ec['l'][2]); hm = hairmat(name + 'Strand', .76, .32, .50); beard(name, O['head'], base, hm); bpy.data.objects[name + 'BeardHair'].parent = ao; specs(name, ao, ec); O['eyebrows'].data.materials[0] = BROW(); thin(O['eyebrows'], .70); return ao
 def thin(o, k):
     """brows: less high, tapering to the temple"""
     v = co(o.data); x = np.abs(v[:, 0]); mid = np.array([v[(np.abs(x - q) < .010) & (v[:, 0] * sg > 0), 2].mean() for q, sg in zip(x, np.sign(v[:, 0]))]); u = (x - x.min()) / (x.max() - x.min()); d = (v[:, 2] - mid) * (k * (1 - .35 * ss(.45, 1, u)) - 1)
@@ -310,7 +310,12 @@ def girl(name='Kid', tone=(.60, .33, .215), **k):
     ec = T.childmap(np.array([[e[0] * s, -.098, 1.640]]))[0] + DZ; bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode='EDIT')
     for t_, q in (('l', 1), ('r', -1)):
         for bn in ('eye', 'lidu', 'lidl'): eb = ao.data.edit_bones[f'{bn}_{t_}']; eb.head = (q * ec[0], ec[1], ec[2]); eb.tail = (q * ec[0], ec[1] - .03, ec[2])
-    bpy.ops.object.mode_set(mode='OBJECT'); ao['snow'] = 1; ao['eye_h'] = float(ec[2]); roundspecs(name, ao, ec); return ao
+    bpy.ops.object.mode_set(mode='OBJECT'); ao['snow'] = 1; ao['eye_h'] = float(ec[2]); roundspecs(name, ao, ec)
+    cp = bpy.data.objects[name + 'Curls']; m = bpy.data.materials.new('KidScalp'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.012, .006, .004, 1); b.inputs['Roughness'].default_value = .75; cp.data.materials.clear(); cp.data.materials.append(m)
+    for k_ in ('MAT-rain.teeth', 'MAT-rain.gums', 'MAT-rain.tongue'):
+        for q in bpy.data.materials[k_].node_tree.nodes if k_ in bpy.data.materials else ():
+            if q.type == 'BSDF_PRINCIPLED': q.inputs['Subsurface Weight'].default_value = .1
+    return ao
 def browneyes(m):
     nt = m.node_tree; b = [n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'][0]; l = b.inputs['Base Color'].links[0].from_socket; sp = nt.nodes.new('ShaderNodeSeparateColor'); sp.mode = 'HSV'; nt.links.new(l, sp.inputs[0]); mx = nt.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'; mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = .18; mr.inputs[2].default_value = .34; nt.links.new(sp.outputs[1], mr.inputs[0]); nt.links.new(mr.outputs[0], mx.inputs[0]); cr = nt.nodes.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].color = (.008, .004, .002, 1); cr.color_ramp.elements[1].color = (.95, .47, .17, 1); cr.color_ramp.elements[1].position = .34; nt.links.new(sp.outputs[2], cr.inputs[0]); nt.links.new(l, mx.inputs[6]); nt.links.new(cr.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs['Base Color'])
 def roundspecs(name, ao, ec):

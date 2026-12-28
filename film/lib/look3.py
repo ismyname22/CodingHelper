@@ -17,6 +17,7 @@ def polish(st, id):
     if 'Ext' in cols and 'Lab' not in cols and 'Lounge' not in cols:          # deck and coast: the house glows like a home, not like an office
         glow('LedWhite', 1.5, (1, .62, .30))
         for x in (-5, -1.2, 2.4, 6): p = st.point((x, 1.6, 1.7), 46, (1, .56, .24), .25); p.visible_glossy = False
+    if 'Room26' in cols: glow('NightWin', .62)
     if id == '05b':
         a = soft(st, (.75, -2.6, 1.9), (.2, -.5, .8), 0, .7, (.42, .60, 1)); animate(a.data, 'energy', 0, lambda t: 16 * ease((t - 1.15) / .5), st.dur); b = st.point((.62, -.62, 1.0), 0, (.45, .95, 1), .08); animate(b.data, 'energy', 0, lambda t: 1.6 * ease((t - 1.15) / .4) * (1 - .8 * ease((t - 4.4) / .3)), st.dur)
     if id == '04a': soft(st, (.35, -.35, 1.9), (1.12, -1.0, 1.5), 5, .9, (1, .72, .44), H)
