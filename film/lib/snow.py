@@ -194,6 +194,10 @@ def build(name='Man', shirt=None, pants=None, tone=(.62, .355, .235), **k):
         lv = 2 if n in ('head', 'body') else 0 if 'teeth' in n or 'gums' in n else 1
         if lv: m = o.modifiers.new('sub', 'SUBSURF'); m.levels = 1; m.render_levels = lv; m.use_limit_surface = False
         o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool))
+    for n, c, w in (('teeth_lower', (.80, .74, .64), 0), ('teeth_upper', (.80, .74, .64), 0), ('gums_lower', None, .15), ('gums_upper', None, .15), ('tongue', None, .15)):          # full scattering turns small teeth green
+        for sl in O[n].material_slots:
+            for q in sl.material.node_tree.nodes:
+                if q.type == 'BSDF_PRINCIPLED': q.inputs['Subsurface Weight'].default_value = w; q.inputs['Base Color'].default_value = (*c, 1) if c else q.inputs['Base Color'].default_value
     T.EX, T.EY, T.EZ = float(ec['l'][0]), float(ec['l'][1]), float(ec['l'][2]); hm = hairmat(name + 'Strand', .80, .45, .42); beard(name, O['head'], base, hm); bpy.data.objects[name + 'BeardHair'].parent = ao; specs(name, ao, ec); O['eyebrows'].data.materials[0] = BROW(); thin(O['eyebrows'], .70); return ao
 def thin(o, k):
     """brows: less high, tapering to the temple"""

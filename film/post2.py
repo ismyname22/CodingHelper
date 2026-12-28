@@ -10,7 +10,7 @@ post.SWARM = {'29a': dict(t0=0, press=0), '29b': dict(t0=7), '29c': dict(t0=16, 
 W, H = post.W, post.H
 def titles(id):
     d = DUR[id]
-    return {'01a': [(('2026', 'light', 34, 930, 16), (1.0, 1.8, 3.6, 4.4))], '08a': [(('TEN YEARS LATER', 'light', 34, 930, 14), (1.6, 2.5, 4.9, 5.7))], '08b': [(('AN ORDINARY TUESDAY', 'title', 86, 300, 26), (.7, 1.7, d - 1.1, d - .4))],
+    return {'01a': [(('2026', 'light', 40, 1010, 16, 90), (1.0, 1.8, 3.6, 4.4))], '08a': [(('TEN YEARS LATER', 'light', 34, 930, 14), (1.6, 2.5, 4.9, 5.7))], '08b': [(('AN ORDINARY TUESDAY', 'title', 86, 300, 26), (.7, 1.7, d - 1.1, d - .4))],
             '33b': [(('See you in ten years.', 'serif', 62, 930, 2), (d - 3.7, d - 2.9, d - .5, d + 1)), (('Human characters adapted from "Snow" and "Rain" by Blender Studio (studio.blender.org), CC BY 4.0', 'light', 20, 1030, 1), (d - 3.2, d - 2.6, d - .5, d + 1))]}.get(id, [])
 def gain2(id, t):
     """brightness factor and white flash"""

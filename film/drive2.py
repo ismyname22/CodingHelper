@@ -21,10 +21,10 @@ if __name__ == '__main__':
         json.dump(T, open(SCR + '/timeline.json', 'w'), indent=1); used = [k for v in T.values() for k, _ in v['lines']]; print('timeline', len(T), 'shots', t, 's; lines', len(used), 'missing', set(lines.L) - set(used), 'double', len(used) - len(set(used))); sys.exit()
     id, mode = a[1], a[2]; t0 = time.time(); st, d = make2(id); PROTO = os.environ.get('PROTO') == '1'; d['step'] = max(2, d['step']) if PROTO else d['step'];          # PROTO=1: quick version of the whole film
     w, h = (1280, 720) if not id.endswith('p') else (468, 1000)
-    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); PX = bool(os.environ.get('PIX')); st.setup(w, h, int(os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
+    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); PX = bool(os.environ.get('PIX')); st.setup(w, h, int(os.environ.get('SPPX3', 2) if PX else os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
 
     if PX:
-        from final3d import headroom; print('shift', round(headroom(st, h / w), 3)); d['step'] = max(d['step'], int(os.environ.get('MINSTEP', 1)), 1 if any(lines.L[k][0] in 'YM' for k, _ in st.lines) or 'CALM' not in os.environ else int(os.environ['CALM']))
+        from final3d import headroom; print('shift', round(headroom(st, h / w), 3)); d['step'] = max(d['step'], int(os.environ.get('MINSTEP', 1)), int(os.environ.get('CALM', 1)))
     if 'THREADS' in os.environ: st.sc.render.threads_mode = 'FIXED'; st.sc.render.threads = int(os.environ['THREADS'])
     print('built', id, d['dur'], round(time.time() - t0, 1), flush=True)
     if mode == 'still':
@@ -35,6 +35,6 @@ if __name__ == '__main__':
         for f in range(1, last + 1): st.sc.frame_set(f); cam.append(np.r_[np.array(st.camera.matrix_world).ravel(), st.camera.data.lens])
         np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); import pack; st.pack = pack.pack; ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9)))
         if ok and d['step'] > 1:        # quick motion: render the in-between frames for real
-            import subprocess; r_ = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/post2.py', id, 'fast'], capture_output=True, text=True); assert 'FAST' in r_.stdout, r_.stderr[-600:]; ex = [int(q) for l in r_.stdout.splitlines() if l.startswith('FAST') for q in l.split()[1:]]; ex = sorted(set(ex) | {f for k, t in st.lines if not PROTO and lines.L[k][0] in 'YM' for f in range(max(2, int(t * 24)), min(last, int((t + D(k)) * 24) + 3)) if f not in fr}); print('fast motion', len(ex), 'of', last - len(fr), flush=True); ok = st.seq(out, ex)
+            import subprocess; r_ = subprocess.run([sys.executable, os.path.dirname(os.path.abspath(__file__)) + '/post2.py', id, 'fast'], capture_output=True, text=True); assert 'FAST' in r_.stdout, r_.stderr[-600:]; ex = [int(q) for l in r_.stdout.splitlines() if l.startswith('FAST') for q in l.split()[1:]]; ex = sorted(set(ex) | {f for k, t in st.lines if not PROTO and lines.L[k][0] in 'YM' for f in range(max(2, int(t * 24)), min(last, int((t + D(k)) * 24) + 3)) if f not in fr} | {f for a_ in st.actors.values() if a_.kind == 'human' for t in (a_.blinks or []) if PX for f in range(max(2, int(t * 24)), min(last, int(t * 24) + 6)) if f not in fr}); print('fast motion', len(ex), 'of', last - len(fr), flush=True); ok = st.seq(out, ex)
         if ok: open(out + '/done', 'w').close()
         print('DONE' if ok else 'PARTIAL', id, len(fr), 'frames', round(time.time() - t0), 's', flush=True)
