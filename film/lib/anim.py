@@ -4,7 +4,7 @@ from mathutils import Vector, Matrix, Quaternion
 FPS = 24
 V = Vector
 def ease(x): x = max(0., min(1., x)); return x * x * x * (x * (6 * x - 15) + 10)
-PIXW = 'PIX' in os.environ
+PIXW = 'PIX' in os.environ; FLIPS = []       # frames in which the body turns past 180 degrees
 class Track:
     """keys [(t, value)], eased between keys. value: float or tuple"""
     def __init__(s, keys):
@@ -150,7 +150,7 @@ class Actor:
                 nw[0] = pr_[0] + wr_(nw[0] - pr_[0])
                 for g_ in gz:
                     for q__ in range(4): tq_ = pr_ + (nw - pr_) * (q__ + 1) / 4; g_[1] += (g_[2] ** 2 * (tq_ - g_[0]) - 2 * g_[3] * g_[2] * g_[1]) / FPS / 4; g_[0] += g_[1] / FPS / 4
-                pr_ = nw; eo = s.eyes_only(t); y_, p_ = gz[0][0][0] - by, gz[0][0][1]; yh, ph_ = gz[1][0][0] - by, gz[1][0][1]      # eyes arrive first, the head follows
+                pr_ = nw; eo = s.eyes_only(t); y_, p_ = wr_(gz[0][0][0] - by), gz[0][0][1]; yh, ph_ = wr_(gz[1][0][0] - by), gz[1][0][1]; FLIPS.append((s.kind, i + 1)) if abs(gz[1][0][0] - by) > 180 else None      # eyes arrive first, the head follows
                 hy, hpz = np.clip(yh * (1 - eo * .6), -72, 72) * w, np.clip(ph_ * (1 - eo), -42, 38) * w; ey, ez_ = np.clip(y_ * w - hy, -26, 26), np.clip(p_ * w - hpz, -20, 20)
                 HG = rot('Z', hy + turn) @ rot('X', -hpz + nod) @ rot('Y', tilt)
             else: HG = base @ rot('Z', turn) @ rot('X', nod) @ rot('Y', tilt); 
