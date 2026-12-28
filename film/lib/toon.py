@@ -26,7 +26,7 @@ def sculpt(f, lo, hi, h):
         S = np.stack([np.bincount(E[:, 0], v[E[:, 1], k], len(v)) for k in range(3)], 1) / n[:, None] - v; nn = g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6); v = v + .6 * (S - nn * (S * nn).sum(1, keepdims=True)) + .12 * nn * (S * nn).sum(1, keepdims=True)
     return v, t
 # ------------------------------------------------------------------ head
-EY, EX, EZ, ER = -.100, .058, 1.640, .0485; IRIS = 1.0; MW = .037; ARM = (.049, .051, .052, .057, .036)
+EY, EX, EZ, ER = -.100, .058, 1.640, .0485; IRIS = 1.0; MW = .037; ARM = (.049, .051, .052, .057, .036); FR = 1.0; FK = .009
 def skull(P):
     x = P.copy(); x[..., 0] = np.sqrt(x[..., 0] ** 2 + 1e-6)
     d = su(ell(P, (0, .014, 1.690), (.148, .162, .150)), ell(P, (0, -.012, 1.548), (.124, .126, .112)), .09); d = su(d, ell(x, (.066, -.088, 1.572), (.046, .040, .040)), .05); d = su(d, ell(x, (.050, -.112, 1.702), (.052, .026, .018)), .045)
@@ -172,8 +172,8 @@ def build(name='Man', shirt=(.040, .045, .060), pants=(.050, .110, .240), hair_=
             pc = w + dr * .055; R = np.stack([dr, side, n], 1); d = su(d, rbox(P, pc, (.053, .049, .024), .022, R), .024)
             for nm, r in (('index', .0172), ('middle', .0176), ('ring', .0164)):
                 f = None
-                for k in (1, 2, 3): h, tt = J[f'{nm}_0{k}_{s}']; g = cap(P, h, tt, r * (1.04 - .05 * k), r * (.99 - .05 * k)); f = g if f is None else np.minimum(f, g)
-                d = su(d, f, .009)
+                for k in (1, 2, 3): h, tt = J[f'{nm}_0{k}_{s}']; g = cap(P, h, tt, FR * r * (1.04 - .05 * k), FR * r * (.99 - .05 * k)); f = g if f is None else np.minimum(f, g)
+                d = su(d, f, FK)
             f = None
             for k in (1, 2, 3): h, tt = J[f'thumb_0{k}_{s}']; g = cap(P, h, tt, .0205 - .001 * k, .0200 - .0015 * k); f = g if f is None else np.minimum(f, g)
             return su(d, f, .016)

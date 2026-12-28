@@ -30,6 +30,7 @@ def aim(d0, d1): return V(d0).rotation_difference(V(d1)).to_matrix()
 def frame(d, n):
     d = V(d).normalized(); n = V(n); n = (n - d * n.dot(d)); n = n.normalized() if n.length > 1e-5 else d.orthogonal().normalized(); return Matrix((d, n, d.cross(n))).transposed()
 
+PIXEL = 1. if os.environ.get('PIX') else 0.      # the new heads look more awake with slightly wider lids
 class Actor:
     def __init__(s, rig, kind, dur, seed=1, face=None, head_h=None):
         s.rig, s.kind, s.dur, s.seed = rig, kind, dur, seed; s.face = face or []
@@ -37,7 +38,7 @@ class Actor:
         s.order = [x.name for x in b]; s.order.sort(key=lambda n: s.depth(n))
         H = s.H; s.hip0 = (H['thigh_l'] + H['thigh_r']) / 2; s.legL = ((H['calf_l'] - H['thigh_l']).length, (H['foot_l'] - H['calf_l']).length)
         s.armL = ((H['lowerarm_l'] - H['upperarm_l']).length, (H['hand_l'] - H['lowerarm_l']).length); s.ank = H['foot_l'].z; s.hw = abs(H['foot_l'].x)
-        s.toon = 'lidu_l' in H; s.eye_h = rig['eye_h'] if 'eye_h' in rig else 1.640 if s.toon else {'human': 1.6376, 'robot': 1.51}[kind]; s.eye_f = {'human': .13, 'robot': .12}[kind]
+        s.snow = 'snow' in rig; s.toon = 'lidu_l' in H or s.snow; s.eye_h = rig['eye_h'] if 'eye_h' in rig else 1.640 if s.toon else {'human': 1.6376, 'robot': 1.51}[kind]; s.eye_f = {'human': .13, 'robot': .12}[kind]
         s.hf = {}
         for q in 'lr':
             d = (H[f'middle_01_{q}'] - H[f'hand_{q}']).normalized(); lat = H[f'index_01_{q}'] - (H.get(f'pinky_01_{q}') or H[f'ring_01_{q}']); n = d.cross(lat) * (1 if q == 'l' else -1)
@@ -226,7 +227,7 @@ class Actor:
                 if s.toon:
                     f_ = lambda k: s.f[k](t) if k in s.f else 0.
                     for q, sg in (('l', 1), ('r', -1)):
-                        U = q.upper(); hp_ = np.clip(f_('happy'), 0, 1); c_ = np.clip(max(bl[i], f_('blink' + U), hp_), 0, 1); sq = f_('squint') + f_('squint' + U); sm_ = np.clip(f_('smile'), 0, 1); w_ = f_('eyewide'); sd_, an_ = f_('sad'), f_('angry')
+                        U = q.upper(); hp_ = np.clip(f_('happy'), 0, 1); c_ = np.clip(max(bl[i], f_('blink' + U), hp_), 0, 1); sq = f_('squint') + f_('squint' + U); sm_ = np.clip(f_('smile'), 0, 1); w_ = f_('eyewide') + .55 * (1 - .6 * abs(np.clip(f_('sad'), 0, 1))) * PIXEL; sd_, an_ = f_('sad'), f_('angry')
                         o_u = -31 + 12 * sq + 3 * sm_ - 13 * w_ + 6 * sd_ + 8 * an_ - np.clip(ez_ + sz, -18, 14) * .75; o_l = 43 - 13 * sq - 11 * sm_ + 4 * w_ - np.clip(ez_, -12, 12) * .3; m_ = 14 - 16 * hp_
                         ro = sg * (13 * sd_ - 14 * an_) * (1 - c_)
                         G['lidu_' + q] = HG @ rot('Y', ro) @ rot('X', o_u + (m_ - o_u) * c_); G['lidl_' + q] = HG @ rot('X', o_l + (m_ - o_l) * c_)
@@ -254,6 +255,10 @@ class Actor:
         if s.toon:
             sm = g('smile') * (1 - .35 * np.clip(talk * 2, 0, 1)); K = dict(smile=sm, open=np.clip(env * 1.05 + g('open'), 0, 1.25), wide=np.clip(g('wide') + np.maximum(0, wide) * .9, 0, 1.2), pucker=np.clip(g('pucker') + np.maximum(0, -wide) * .9 * (env > .05), 0, 1.2), sad=g('sad') * .8 + g('mouthsad'), press=g('press'), lop=g('lop'))
             acc = talk * .5 * np.array([max(0, wob(t, s.seed + 21, .6)) for t in ts])
+            if s.snow:
+                hp = np.clip(g('happy'), 0, 1); dn = np.clip(-(lids + 2.) / 44, -.25, .38)
+                for q in 'LR': c = np.clip(np.maximum(bl, g('blink' + q)), 0, 1); K['happy' + q] = hp * (1 - c); K['blink' + q] = np.clip(c + np.maximum(dn, 0) * (1 - c) + .22 * hp * (1 - c), 0, 1); K['squint' + q] = np.clip(g('squint') + g('squint' + q) + .30 * sm + .3 * g('sad'), 0, 1.2) * (1 - c); K['wide' + q] = np.clip(g('eyewide') + np.maximum(-dn, 0) * 1.2, 0, 1.3) * (1 - c)
+                X.setdefault('browIn', np.zeros(N)); X['browIn'] = X['browIn'] + .22 * (1 - np.clip(g('angry') + g('browDn'), 0, 1)); X['browUp'] = g('browUp') + .10; K['open'] = K['open'] * .72; K['sad'] = g('sad') * .9 + g('mouthsad'); K['smile'] = np.clip(K['smile'], 0, 1.15)
             for q in 'LR': K['browUp' + q] = g('browUp') + g('browUp' + q) + acc + g('eyewide') * .5; K['browIn' + q] = g('browIn') + g('sad') * .9; K['browDn' + q] = g('browDn') + g('angry') + g('browDn' + q)
         elif hum:
             K = {k: g(k) for k in X}; op = g('open') + env * .33; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .5; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .75 * (env > .05); K['upper'] = g('upper') + env * .20; K['part'] = g('part') + env * .22
