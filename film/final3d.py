@@ -9,10 +9,10 @@ def headroom(st, h_over_w):
         st.sc.frame_set(f)
         for n, a in st.actors.items():
             if a.kind != 'human': continue
-            W = a.world['head']; p, G = W[min(len(W) - 1, f - 1)]; k = .8 if 'neck' in a.rig else 1.; q = lambda z, y=.008: w2c(st.sc, st.camera, p + G @ (V((0, y - .008, z - 1.45)) * k)); top, eye, chin = q(1.845), q(1.645, -.11), q(1.44, -.08)
+            W = a.world['head']; p, G = W[min(len(W) - 1, f - 1)]; hz = a.H['head']; ez = a.eye_h; k = .8 if 'neck' in a.rig else 1.; q = lambda z, y=.008: w2c(st.sc, st.camera, p + G @ (V((0, y - .008, (z - 1.645) * k + ez)) - V((0, hz.y, hz.z)))); top, eye, chin = q(1.838), q(1.645, -.11), q(1.44, -.08)
             if eye.z > .1 and .02 < eye.x < .98 and .1 < eye.y < 1.05 and top.y - chin.y < .92: need.append((top.y, eye.y))
     if not need: return 0
-    up = max(t for t, _ in need) - .965; low = min(c for _, c in need); s = float(np.clip(min(up, low - .30), 0, .20)); cd = st.camera.data; cd.shift_y += s * h_over_w; rest = up - s
+    up = max(t for t, _ in need) - .945; low = min(c for _, c in need); s = float(np.clip(min(up, low - .30), 0, .20)); cd = st.camera.data; cd.shift_y += s * h_over_w; rest = up - s
     if rest > .01:          # still cut: open the lens a little
         k = max(.80, .465 / (.465 + rest)); fc = [c for l in cd.animation_data.action.layers for t in l.strips for b in t.channelbags for c in b.fcurves if c.data_path == 'lens'] if cd.animation_data else []; cd.lens *= k
         for c in fc:
@@ -21,7 +21,7 @@ def headroom(st, h_over_w):
         return s + 1 - k
     return s
 def ready3(id, w, spp):
-    st, d = make2(id); h = round(w * 9 / 16) if not id.endswith('p') else round(w * 1000 / 468); s = headroom(st, h / w); st.rime = 0; ext = any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, spp, exposure=st.expo, bounces=(6, 3, 3, 6), clamp=5, adaptive=.02); c = st.sc.cycles; c.denoising_quality = 'HIGH'; c.denoising_prefilter = 'ACCURATE'; st.sc.view_settings.look = 'AgX - Medium High Contrast'; st.sc.render.image_settings.file_format = 'PNG'; return st, d, s
+    st, d = make2(id); h = round(w * 9 / 16) if not id.endswith('p') else round(w * 1000 / 468); s = headroom(st, h / w); ext = any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, spp, exposure=st.expo, bounces=(6, 3, 3, 6), clamp=5, adaptive=.02); c = st.sc.cycles; c.denoising_quality = 'HIGH'; c.denoising_prefilter = 'ACCURATE'; st.sc.view_settings.look = 'AgX - Medium High Contrast'; st.sc.render.image_settings.file_format = 'PNG'; return st, d, s
 if __name__ == '__main__':
     id, mode = sys.argv[1:3]; W_ = int(os.environ.get('WIDTH', 1920)); N_ = int(os.environ.get('SPP', 48)); t0 = time.time(); st, d, s = ready3(id, W_, N_); last = int(round(d['dur'] * 24)); print('BUILT', id, 'shift', round(s, 3), round(time.time() - t0, 1), flush=True)
     if mode == 'still': out = sys.argv[4]; J = [(max(1, int(last * float(q) / 100)), f'{out}/{id}_{q}.png') for q in sys.argv[3].split(',')]

@@ -257,8 +257,8 @@ class Actor:
             acc = talk * .5 * np.array([max(0, wob(t, s.seed + 21, .6)) for t in ts])
             if s.snow:
                 hp = np.clip(g('happy'), 0, 1); dn = np.clip(-(lids + 2.) / 44, -.25, .38)
-                for q in 'LR': c = np.clip(np.maximum(bl, g('blink' + q)), 0, 1); K['happy' + q] = hp * (1 - c); K['blink' + q] = np.clip(c + np.maximum(dn, 0) * (1 - c) + .22 * hp * (1 - c), 0, 1); K['squint' + q] = np.clip(g('squint') + g('squint' + q) + .30 * sm + .3 * g('sad'), 0, 1.2) * (1 - c); K['wide' + q] = np.clip(g('eyewide') + np.maximum(-dn, 0) * 1.2, 0, 1.3) * (1 - c)
-                X.setdefault('browIn', np.zeros(N)); X['browIn'] = X['browIn'] + .22 * (1 - np.clip(g('angry') + g('browDn'), 0, 1)); X['browUp'] = g('browUp') + .10; K['open'] = K['open'] * .72; K['sad'] = g('sad') * .9 + g('mouthsad'); K['smile'] = np.clip(K['smile'], 0, 1.15)
+                for q in 'LR': c = np.clip(np.maximum(bl, g('blink' + q)), 0, 1); K['happy' + q] = hp * (1 - c); K['blink' + q] = np.clip(c + (np.maximum(dn, 0) + .07) * (1 - c) + .22 * hp * (1 - c), 0, 1); K['squint' + q] = np.clip(g('squint') + g('squint' + q) + .30 * sm + .3 * g('sad'), 0, 1.2) * (1 - c); K['wide' + q] = np.clip(g('eyewide') + np.maximum(-dn, 0) * 1.2, 0, 1.3) * (1 - c)
+                X.setdefault('browIn', np.zeros(N)); X['browIn'] = X['browIn'] * .8 + .10 * (1 - np.clip(g('angry') + g('browDn'), 0, 1)); X['browUp'] = g('browUp') + .10; K['open'] = K['open'] * .72; K['sad'] = g('sad') * .9 + g('mouthsad'); K['smile'] = np.clip(K['smile'], 0, 1.15)
             for q in 'LR': K['browUp' + q] = g('browUp') + g('browUp' + q) + acc + g('eyewide') * .5; K['browIn' + q] = g('browIn') + g('sad') * .9; K['browDn' + q] = g('browDn') + g('angry') + g('browDn' + q)
         elif hum:
             K = {k: g(k) for k in X}; op = g('open') + env * .33; K['open'] = op; K['wide'] = g('wide') + np.maximum(0, wide) * .5; K['pucker'] = g('pucker') + np.maximum(0, -wide) * .75 * (env > .05); K['upper'] = g('upper') + env * .20; K['part'] = g('part') + env * .22

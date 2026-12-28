@@ -3,7 +3,7 @@ import sys, os, time, json; sys.path.insert(0, os.path.dirname(os.path.abspath(_
 from film2 import *
 import film2
 def make2(id):
-    d = F[id]; st = Stage(d['dur'], seed=sum(map(ord, id)) + 7); st.expo = 0; st.rime = float(os.environ.get('RIME', 95)); st.lines, st.cues = [], []; d['fn'](st); st.rimc = getattr(st, 'rimset', (.62, .78, 1)); os.makedirs(SCR + '/meta', exist_ok=True); json.dump(dict(dur=d['dur'], lines=st.lines, cues=st.cues), open(f'{SCR}/meta/{id}.json', 'w')); return st, d
+    d = F[id]; st = Stage(d['dur'], seed=sum(map(ord, id)) + 7); st.expo = 0; st.rime = float(os.environ.get('RIME', 42)) if os.environ.get('PIX') else float(os.environ.get('RIME', 95)); st.lines, st.cues = [], []; d['fn'](st); (__import__('look3').polish(st, id) if os.environ.get('PIX') else None); st.rimc = getattr(st, 'rimset', (.62, .78, 1)); os.makedirs(SCR + '/meta', exist_ok=True); json.dump(dict(dur=d['dur'], lines=st.lines, cues=st.cues), open(f'{SCR}/meta/{id}.json', 'w')); return st, d
 if __name__ == '__main__':
     a = sys.argv
     if a[1] == 'list': print(' '.join(ORDER)); sys.exit()
@@ -21,14 +21,17 @@ if __name__ == '__main__':
         json.dump(T, open(SCR + '/timeline.json', 'w'), indent=1); used = [k for v in T.values() for k, _ in v['lines']]; print('timeline', len(T), 'shots', t, 's; lines', len(used), 'missing', set(lines.L) - set(used), 'double', len(used) - len(set(used))); sys.exit()
     id, mode = a[1], a[2]; t0 = time.time(); st, d = make2(id); PROTO = os.environ.get('PROTO') == '1'; d['step'] = max(2, d['step']) if PROTO else d['step'];          # PROTO=1: quick version of the whole film
     w, h = (1280, 720) if not id.endswith('p') else (468, 1000)
-    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); st.setup(w, h, int(os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
+    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); PX = bool(os.environ.get('PIX')); st.setup(w, h, int(os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
+
+    if PX:
+        from final3d import headroom; print('shift', round(headroom(st, h / w), 3)); d['step'] = max(d['step'], int(os.environ.get('MINSTEP', 1)))
     if 'THREADS' in os.environ: st.sc.render.threads_mode = 'FIXED'; st.sc.render.threads = int(os.environ['THREADS'])
     print('built', id, d['dur'], round(time.time() - t0, 1), flush=True)
     if mode == 'still':
         os.makedirs(SCR + '/st2', exist_ok=True); last = int(d['dur'] * FPS)
         for f in a[3].split(','): f = max(1, min(last, int(float(f[:-1]) * last / 100) if f.endswith('%') else int(f))); t1 = time.time(); st.still(f, f'{SCR}/st2/{id}_{f:03d}.png'); print('still', f, round(time.time() - t1, 1), flush=True)
     else:
-        out = f'{SCR}/fr2/{id}'; os.makedirs(out, exist_ok=True); last = int(round(d['dur'] * FPS)); fr = list(range(1, last + 1, d['step'])); fr += [last] if fr[-1] != last else []; cam = []
+        out = f"{SCR}/{os.environ.get('FRDIR', 'fr2')}/{id}"; os.makedirs(out, exist_ok=True); last = int(round(d['dur'] * FPS)); fr = list(range(1, last + 1, d['step'])); fr += [last] if fr[-1] != last else []; cam = []
         for f in range(1, last + 1): st.sc.frame_set(f); cam.append(np.r_[np.array(st.camera.matrix_world).ravel(), st.camera.data.lens])
         np.savez(out + '/cam.npz', cam=np.array(cam), step=d['step'], expo=st.expo); import pack; st.pack = pack.pack; ok = st.seq(out, fr, float(os.environ.get('BUDGET', 1e9)))
         if ok and d['step'] > 1:        # quick motion: render the in-between frames for real

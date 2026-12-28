@@ -141,7 +141,7 @@ def f03c(st):
 def f04a(st):
     """the mail. first hope, then not"""
     warm26(st, .8); m = st.cast('Young'); d = st.dur; lp = (1.30, -.36, .92); m.set(pos=(1.12, -1.02, 0), yaw=[(0, 172), (d, 172)], lean=[(0, 14), (3.0, 12), (4.4, 4)], crouch=[(0, .05), (3, .05), (4.4, .09)], look=[(0, lp), (5.0, lp), (6.0, (1.05, -.5, .70))], nod=[(3, 0), (4.6, 5)]); t = say(st, m, 'y5', 5.2); m.expr(smile=[(0, .3), (1.6, .75), (2.8, .5), (3.7, 0)], browUp=[(0, .5), (2, .8), (3.4, .1)], sad=[(2.9, 0), (4.4, .85)], browIn=[(3, 0), (4.4, .8)], mouthsad=[(3.4, 0), (4.6, .75)], eyewide=[(0, .3), (2.8, .3), (3.4, 0)]); m.blinks = [1.3, 3.2, 4.5, 6.6]; st.bake()
-    l = st.area((1.28, -.40, 1.05), (1.12, -1.0, 1.4), 3.6, .34, (.60, .78, 1)); l.visible_glossy = False; cue(st, 'mail', .5); desk(st, m, 1.30, 1.18, 25, (0, 0, -.07), 2, (-.02, -.10, .06)); bpy.data.objects['Laptop'].hide_render = True; [setattr(o, 'hide_render', True) for o in bpy.data.objects['Laptop'].children_recursive]
+    l = st.area((1.28, -.40, 1.05), (1.12, -1.0, 1.4), 1.3 if PIX else 3.6, .34, (.60, .78, 1)); l.visible_glossy = False; cue(st, 'mail', .5); desk(st, m, 1.30, 1.18, 25, (0, 0, -.07), 2, (-.02, -.10, .06)); bpy.data.objects['Laptop'].hide_render = True; [setattr(o, 'hide_render', True) for o in bpy.data.objects['Laptop'].children_recursive]
 @shot('04b', 4.6)
 def f04b(st):
     """v0.1 looks up at him"""
@@ -160,6 +160,7 @@ def f05b(st):
     lampoff(st, 1.15); cue(st, 'click', 1.15); st.cam([(0, (1.62, -2.45, 1.50), (.52, -.70, 1.18), 25), (st.dur, (1.50, -2.00, 1.36), (.70, -.60, 1.06), 29)], fstop=2.8, focus=[(0, (PX, PY - .06, .95))])
 def night26(st):
     looks.room26(st, .0); st.expo = .55; lampoff(st, -1)
+    if PIX: import pixset; pixset.cosy26()
     for o in bpy.data.objects:
         if o.type == 'LIGHT': o.data.energy *= .06
 @shot('06a', 9.0, 1)
@@ -169,7 +170,7 @@ def f06a(st):
     animate(piv, 'rotation_euler', 1, lambda t: math.radians(max(wo(t), -.4)), st.dur); drive_proto(p, st.dur, g, wv, lambda t: (0, 5 * math.sin(t * 1.6)), on); l = st.point((PX - .03, PY - .20, 1.05), 0, (.4, .95, 1), .08); animate(l.data, 'energy', 0, lambda t: 1.5 * on(t)[0], st.dur); a = st.area((-.5, -1.9, 2.0), (.9, -.4, .9), 4.5, 1.2, (.32, .48, 1)); a.visible_glossy = False; hm = st.area((-1.5, -2.5, 1.5), (-.5, -1.4, 1.2), 1.5, .5, (1, .70, .42)); hm.visible_glossy = False; cue(st, 'boot', 1.0); cue(st, 'servo', 2.4); cue(st, 'magic', 2.4); st.cam([(0, (1.50, -1.20, 1.06), (.78, -.44, .97), 40), (9, (1.40, -1.10, 1.02), (.80, -.44, .965), 44)], fstop=2.2, focus=[(0, (PX, PY - .06, .95))])
 @shot('06b', 5.0)
 def f06b(st):
-    night26(st); m = st.cast('Young'); m.set(pos=(-.95, -1.9, 0), yaw=125, look=(PX, PY, 1.0), tilt=[(1.8, 0), (3, 8)], lean=[(0, 0), (1.2, 3)]); m.expr(eyewide=[(0, 0), (.6, 1), (2.6, .4)], browUp=[(0, .2), (.7, 1.1), (3, .6)], smile=[(1.5, 0), (3.2, 1)], browIn=[(2, 0), (3.2, .7)]); m.blinks = [.3, 2.3]; st.bake(); l = keylight(st, m, 3.2, 28, (.40, .88, 1), 1.2, .4, up=-.15); b = st.area((-1.5, -2.6, 2.1), tuple(face(m)), 5, .5, (1, .66, .36)); b.visible_glossy = False; close(st, m, 1.15, 22, -.03, 45)
+    night26(st); m = st.cast('Young'); m.set(pos=(-.95, -1.9, 0), yaw=125, look=(PX, PY, 1.0), tilt=[(1.8, 0), (3, 8)], lean=[(0, 0), (1.2, 3)]); m.expr(eyewide=[(0, 0), (.6, 1), (2.6, .4)], browUp=[(0, .2), (.7, 1.1), (3, .6)], smile=[(1.5, 0), (3.2, 1)], browIn=[(2, 0), (3.2, .7)]); m.blinks = [.3, 2.3]; st.bake(); l = keylight(st, m, 3.2 if not PIX else 4.2, 28, (.40, .88, 1) if not PIX else (.50, .80, 1), 1.2, .4, up=-.15); b = st.area((-1.5, -2.6, 2.1), tuple(face(m)), 5 if not PIX else 0, .5, (1, .66, .36)); b.visible_glossy = False; (keylight(st, m, 6, -42, (1, .70, .44), 1.1, .7, up=.35) if PIX else None); close(st, m, 1.15, 22, -.03, 45)
 @shot('07', lambda: D('n2') + 5.6)
 def f07(st):
     warm26(st); st.expo = .5; m = st.cast('Young'); x, y = -.34, -1.02; d = st.dur; fl = d - .75; m.set(pos=(x, y, 0), yaw=180, lean=2, look=[(0, (.4, -.3, 1.1)), (.9, (.4, -.3, 1.1)), (1.8, (x, 1.0, 1.52))], crouch=.015); selfie_pose(m, x, y, .6, 2.3); m.expr(browIn=[(0, .2), (3, .1)], smile=[(3.4, 0), (5, .55), (d, .7)]); p = proto_at(st, (PX, PY, PZ), 12); st.bake(); ph = mk(st, kit.phone); d_, n, X = m.hf['r']; W = m.world['hand_r']

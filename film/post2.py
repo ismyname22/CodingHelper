@@ -2,7 +2,7 @@
 usage: post2.py <shot> [still n,n,n | fast]"""
 import os, sys, json, subprocess; os.environ.setdefault('FILM_ASSETS', os.environ.get('FILM_SCR', '/tmp/claude-0/s/888709046656/scratchpad') + '/toon')
 import post; from post import *
-SCR = post.SCR; post.FR = SCR + '/fr2'; post.OUT = SCR + '/seg2'
+SCR = post.SCR; post.FR = SCR + '/' + os.environ.get('FRDIR', 'fr2'); post.OUT = SCR + '/' + os.environ.get('SEGDIR', 'seg2')
 T2 = SCR + '/timeline.json'; TL = json.load(open(T2)) if os.path.exists(T2) else {}
 DUR = {k: v['dur'] for k, v in TL.items()}; START = {k: v['start'] for k, v in TL.items()}
 post.EXT = {'08a': 1.0, '08b': 1.0, '27a': .8, '29a': .8, '29b': 1.0, '29c': .8, '31a': .7}
