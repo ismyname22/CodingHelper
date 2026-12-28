@@ -7,5 +7,5 @@ while :; do
     [ -e $SCR/fr3/$id/done ] || continue; [ $SCR/seg3/$id.mp4 -nt $SCR/fr3/$id/done ] && continue; [ -e $SCR/q3/$id.pfail ] && continue
     got=1; nice -n 5 python post2.py $id > $SCR/q3/$id.post.log 2>&1 && touch $SCR/seg3/$id.mp4 || echo x > $SCR/q3/$id.pfail; echo "$(date +%T) post $id $(tail -1 $SCR/q3/$id.post.log | cut -c1-120)" >> $SCR/q3/progress.txt; break
   done
-  [ -z "$got" ] && { [ -e $SCR/q3/end ] && exit; sleep 8; }
+  [ -z "$got" ] && { n=0; for id in $(cat $1); do [ $SCR/seg3/$id.mp4 -nt $SCR/fr3/$id/done -o -e $SCR/q3/$id.pfail ] && [ -e $SCR/fr3/$id/done ] || n=1; done; [ $n = 0 ] && exit; sleep 8; }
 done
