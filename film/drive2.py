@@ -21,7 +21,7 @@ if __name__ == '__main__':
         json.dump(T, open(SCR + '/timeline.json', 'w'), indent=1); used = [k for v in T.values() for k, _ in v['lines']]; print('timeline', len(T), 'shots', t, 's; lines', len(used), 'missing', set(lines.L) - set(used), 'double', len(used) - len(set(used))); sys.exit()
     id, mode = a[1], a[2]; t0 = time.time(); st, d = make2(id); PROTO = os.environ.get('PROTO') == '1'; d['step'] = max(2, d['step']) if PROTO else d['step'];          # PROTO=1: quick version of the whole film
     w, h = (1280, 720) if not id.endswith('p') else (468, 1000)
-    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); PX = bool(os.environ.get('PIX')); st.setup(w, h, int(os.environ.get('SPPX3', 2) if PX else os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
+    outd = any(c.name.startswith('Ext') for c in bpy.data.collections); PX = bool(os.environ.get('PIX')); st.setup(w, h, int(os.environ.get('SPPX3', 2) if PX else os.environ.get('SPPX', 4)) if outd else ({'18b': 5, '22b': 7}[id] if PX and id in ('18b', '22b') else int(os.environ.get('SPP', 3))), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
 
     if PX:
         from final3d import headroom; print('shift', round(headroom(st, h / w), 3)); d['step'] = max(d['step'], int(os.environ.get('MINSTEP', 1)), int(os.environ.get('CALM', 1)))

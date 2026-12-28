@@ -50,6 +50,32 @@ def finish2(id, f):
         if q > 0: T = post.layer(*a); sd = post.shadow(*a); C = C * (1 - .35 * q * sd[..., None]); C = C * (1 - q * T[..., None]) + q * T[..., None] * np.array([1, .985, .95], F32)
     n = np.random.default_rng(int(START.get(id, 0) * 24) + f); C = C + (n.random((H, W, 1), F32) + n.random((H, W, 1), F32) - 1) * .0055
     return (np.clip(C, 0, 1) * 255 + .5).astype(np.uint8)
+# ---- two short inserts, drawn: the letter that says no (04a) and the finish of the race (22c)
+def ease_(x): x = min(max(x, 0), 1); return x * x * (3 - 2 * x)
+def soft_screen(im, k, cx=.5, cy=.5):
+    """a flat screen seen close: slow push in, slight tilt, dark edge, faint pixel rows"""
+    h, w = im.shape[:2]; s = w / W / k; M = np.array([[s, .010 * s, cx * w - s * W / 2 - .010 * s * H / 2], [-.010 * s, s, cy * h - s * H / 2 + .010 * s * W / 2]], F32); C = cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE).astype(F32) / 255
+    y, x = np.mgrid[0:H, 0:W].astype(F32); r2 = (x / W - .5) ** 2 * 1.5 + (y / H - .5) ** 2 * 1.3; C = C * (.965 + .035 * np.cos(y * math.pi * .667))[..., None]; b = cv2.GaussianBlur(C, (0, 0), 14); C = C * .92 + b * .14; e = np.clip((r2 - .20) / .35, 0, 1)[..., None]; return (C * (1 - e) + cv2.GaussianBlur(C, (0, 0), 5) * e) * (1 - 1.15 * np.clip(r2 - .05, 0, 1))[..., None]
+def mail(t):
+    from PIL import ImageDraw; im = Image.new('RGB', (2560, 1440), (14, 20, 34)); d = ImageDraw.Draw(im); F = lambda n, s: post.font(n, s)
+    d.rounded_rectangle((330, 170, 2230, 1500), 34, fill=(232, 237, 244)); d.rounded_rectangle((330, 170, 2230, 290), 34, fill=(206, 215, 228)); d.rectangle((330, 250, 2230, 290), fill=(206, 215, 228)); [d.ellipse((380 + i * 56, 212, 414 + i * 56, 246), fill=c) for i, c in enumerate(((226, 106, 92), (232, 186, 88), (112, 190, 120)))]
+    d.text((420, 350), 'Your application: robotics grant', font=F(FN, 76), fill=(24, 32, 48)); d.text((420, 462), 'From: Selection Committee', font=F(FN, 44), fill=(104, 116, 136)); d.line((420, 545, 2140, 545), fill=(186, 196, 210), width=3)
+    d.text((420, 610), 'Dear inventor,', font=F(FN, 58), fill=(44, 54, 72)); d.text((420, 730), 'unfortunately, the answer is no.', font=F(FN, 88), fill=(20, 26, 40)); d.text((420, 880), 'We do not believe that a robot like this', font=F(FN, 58), fill=(44, 54, 72)); d.text((420, 965), 'can become a real friend.', font=F(FN, 58), fill=(44, 54, 72))
+    return soft_screen(np.asarray(im), 1.10 + .06 * t, .47, .50) * np.array([.92, .97, 1.0], F32) * .90
+def race(t):
+    from PIL import ImageDraw; n = 262 + int(t * 24); im = Image.open(f"{os.environ['FILM_ASSETS']}/screens/game/{min(n, 300):04d}.png").convert('RGB').resize((1920, 1080), Image.LANCZOS); d = ImageDraw.Draw(im, 'RGBA'); q = ease_(t / .55); y = int(330 + 260 * q * q); s = .55 + .9 * q; c = int(30 * s)
+    d.rectangle((int(960 - 560 * s), y - 3 * c, int(960 - 545 * s), y + int(260 * s)), fill=(240, 240, 240, 255)); d.rectangle((int(960 + 545 * s), y - 3 * c, int(960 + 560 * s), y + int(260 * s)), fill=(240, 240, 240, 255))
+    for r in range(3):
+        for k, x in enumerate(range(int(960 - 560 * s), int(960 + 560 * s), max(c, 1))): d.rectangle((x, y - 3 * c + r * c, min(x + c, int(960 + 560 * s)), y - 2 * c + r * c), fill=(246, 246, 246, 255) if (k + r) % 2 else (18, 18, 24, 255))
+    if t > .45:
+        z = ease_((t - .45) / .22); f = post.font(FN, int(150 * (.7 + .3 * z))); T = 'HAMUDI WINS!'; w = d.textlength(T, font=f); d.rounded_rectangle((960 - w / 2 - 60, 170, 960 + w / 2 + 60, 390), 40, fill=(20, 16, 40, int(240 * z))); d.text((960 - w / 2, 188), T, font=f, fill=(255, 150, 40, int(255 * z)))
+    return soft_screen(np.asarray(im), 1.02 + .05 * t)
+FN = 'light'; INS = {'04a': (1.75, 3.85, mail), '22c': (-1.25, 99, race)}; fin3 = finish2
+def finish2(id, f):
+    if id in INS:
+        a, b, fn = INS[id]; a = a + DUR[id] if a < 0 else a; t = (f - 1) / 24
+        if a <= t < b: C = fn(t - a); n = np.random.default_rng(f); return (np.clip(C + (n.random((H, W, 1), F32) - .5) * .008, 0, 1) * 255 + .5).astype(np.uint8)
+    return fin3(id, f)
 post.finish = finish2; post.DUR = DUR; post.START = START
 def work2(a): return finish2(*a)
 post.work = work2

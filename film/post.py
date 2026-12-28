@@ -100,7 +100,7 @@ def lights(id, f, C, z, expo):
             for oy in (0, 1):
                 X, Y = x0 + ox, y0 + oy; m = (X >= 0) & (X < w) & (Y >= 0) & (Y < h); i = (Y * w + X)[m]; vis = (sea[i] if mask else zf[i] > zc[m] * .99); i = i[vis]; q = (e[m] * (fx[m] if ox else 1 - fx[m]) * (fy[m] if oy else 1 - fy[m]))[vis, None] * col[m][vis]
                 for c in range(3): add[:, c] += np.bincount(i, q[:, c], h * w).astype(F32)
-    sub = 14 if id == '24b' else 5
+    sub = (14 if id == '24b' else 5) if 'PIX' not in os.environ else 24
     for k in range(sub):
         tt = t + (k - (sub - 1) / 2) / 24 * .5 / sub; fm = float(ss(*s['form'], tt)) if 'form' in s else 0; tg = s['t0'] + tt; P, B, hot = swarm.state(tg, fm, tt, s.get('stars', 0)); col = warm + (cyan - warm) * np.clip(hot, 0, 1)[:, None] * (hot != 2)[:, None]; col = np.where((hot > 1)[:, None], np.array([1, .40, .10]), col).astype(F32)
         def proj(Q): c = Q @ Mi[:3, :3].T + Mi[:3, 3]; zc = -c[:, 2]; zz = np.maximum(zc, .05); return w / 2 + fl * c[:, 0] / zz, h / 2 - fl * c[:, 1] / zz, zc
