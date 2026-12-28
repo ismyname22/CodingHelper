@@ -4,6 +4,7 @@ from mathutils import Vector, Matrix, Quaternion
 FPS = 24
 V = Vector
 def ease(x): x = max(0., min(1., x)); return x * x * x * (x * (6 * x - 15) + 10)
+PIXW = 'PIX' in os.environ
 class Track:
     """keys [(t, value)], eased between keys. value: float or tuple"""
     def __init__(s, keys):
@@ -124,7 +125,7 @@ class Actor:
                 if 0 <= u <= 1: walkw = min(1, u * st['n'] / .8, (1 - prog) * st['n'] / .8)
                 yaw = yw + yaw; ph = prog * st['n']; sw = math.sin(math.pi * ph)
                 bob = -.018 * walkw * math.cos(2 * math.pi * ph) - .012 * walkw; sway = .018 * walkw * math.sin(math.pi * (ph))
-                feet = s.feet_at(st, prog, yaw)
+                feet = s.feet_at(st, prog, yaw, (t - st['t1']) / .5 if PIXW else 0)
             Ry = rot('Z', yaw); fwd = Ry @ V((0, -1, 0)); rt = Ry @ V((1, 0, 0))
             lean = T['lean'](t) + 2.5 * walkw; side = T['side'](t); tw = T['twist'](t); sh = T['shift'](t) + (.011 * wob(t, s.seed, .13) + .006 * talk[i] * wob(t, s.seed + 17, .5)) * idl
             swing = walkw * math.sin(math.pi * ph) if st else 0
@@ -286,7 +287,7 @@ class Actor:
                 if k in ks.key_blocks: ks.key_blocks[k].value = 0; f2.add(f'key_blocks["{k}"].value', 0, fr, vals)
         s.env = env
         return s
-    def feet_at(s, st, prog, yaw):
+    def feet_at(s, st, prog, yaw, close=0):
         out = {}; n, L = st['n'], st['L']; ph = prog * n
         for q, sg, off in (('l', 1, 0), ('r', -1, 1)):
             # foot q lands on step k where k%2==off ; half stance each
@@ -299,6 +300,7 @@ class Actor:
             else: sw = fr
             if sw is None: P, y = plant(k); out[q] = (P, y, 24 * max(0, fr - .55) / .45 if ph < n else 0); 
             else:
+                if close > 0 and ph >= n: sw = min(1, close)      # the back foot steps up beside the other one
                 A, ya = plant(k - 1); Bp, yb = plant(k + 1); e = sw * sw * (3 - 2 * sw); P = A.lerp(Bp, e); P.z = .085 * math.sin(math.pi * min(1, sw * 1.02)) ** 1.1 if (Bp - A).length > .01 else 0; out[q] = (P, ya + (yb - ya) * e, np.interp(sw, [0, .3, .75, 1], [24, 30, -14, -2]) if (Bp - A).length > .01 else 0)
         return out
     def hand_track(s, q, ts):

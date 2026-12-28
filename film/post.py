@@ -57,8 +57,16 @@ def splat(flow, z, k):
         if not m.any(): break
         s = cv2.boxFilter(F * ok[..., None], -1, (3, 3), normalize=False, borderType=cv2.BORDER_REPLICATE); q = cv2.boxFilter(np.where(ok > 0, Z, 0), -1, (3, 3), normalize=False, borderType=cv2.BORDER_REPLICATE); F[m] = (s / np.maximum(c, 1)[..., None])[m]; Z[m] = (q / np.maximum(c, 1))[m]; C[m] = 1
     return F, Z, C
+def unspeck(v, z):
+    """drop single near samples of clear glass in front of the far view, otherwise the in-between spreads them"""
+    z = np.minimum(z, 1e6).astype(F32); v = np.array(v, F32)
+    for r in (5, 5):
+        zm = cv2.medianBlur(z, r); m = z < zm * .4; z = np.where(m, zm, z); v = np.where(m[..., None], np.stack([cv2.medianBlur(v[..., c].copy(), r) for c in range(v.shape[-1])], -1), v)
+    return v, z
 def tween(id, a, b, m):
-    ka, kb = m - a, b - m; A, B = clean(id, a), clean(id, b); _, va, za = load(id, a); _, vb, zb = load(id, b); Fa, Za, Qa = splat(vnext(va), np.minimum(za, 1e6), ka); Fb, Zb, Qb = splat(vprev(vb), np.minimum(zb, 1e6), kb); ha, hb = Qa == 0, Qb == 0
+    ka, kb = m - a, b - m; A, B = clean(id, a), clean(id, b); _, va, za = load(id, a); _, vb, zb = load(id, b)
+    if id in EXT and 'PIX' in os.environ: va, za = unspeck(va, za); vb, zb = unspeck(vb, zb)
+    Fa, Za, Qa = splat(vnext(va), np.minimum(za, 1e6), ka); Fb, Zb, Qb = splat(vprev(vb), np.minimum(zb, 1e6), kb); ha, hb = Qa == 0, Qb == 0
     Fa[ha] = -Fb[ha]; Fb[hb] = np.where(ha[hb][:, None], 0, -Fa[hb]); occ = (Qa > .5) & (Qb > .5); d = .05 * np.minimum(Za, Zb) + .05; Qa = np.where(occ & (Za > Zb + d), .001, Qa); Qb = np.where(occ & (Zb > Za + d), .001, Qb)
     ca = warp(np.log1p(A * 4), -Fa[..., 0] * ka, -Fa[..., 1] * ka, cv2.INTER_CUBIC); cb = warp(np.log1p(B * 4), -Fb[..., 0] * kb, -Fb[..., 1] * kb, cv2.INTER_CUBIC); wa = ((Qa + 1e-5) * kb / ((Qa + 1e-5) * kb + (Qb + 1e-5) * ka)).astype(F32); wa = np.where((wa > .02) & (wa < .98), cv2.GaussianBlur(wa, (0, 0), .8), wa)[..., None]
     c = np.maximum(np.expm1(ca * wa + cb * (1 - wa)) / 4, 0); return c, np.concatenate([np.where((wa > .5), -Fa, Fb), np.where(wa > .5, Fa, -Fb)], -1), np.minimum(np.minimum(Za, Zb), 1e6)
