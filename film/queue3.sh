@@ -1,6 +1,6 @@
 #!/bin/bash
 # overnight queue of the feature-animation look: queue3.sh <list file>. Reads the list again for every shot, so it can be changed while running. Several workers may run side by side.
-SCR=${FILM_SCR:-/tmp/claude-0/s/888709046656/scratchpad}; cd "$(dirname "$0")"; . $SCR/ve/bin/activate; export FILM_ASSETS=$SCR/pix PIX=1 FRDIR=fr3 SEGDIR=seg3 MINSTEP=2 SPP=${SPP:-2} SPPX=${SPPX:-3} SCALE=${SCALE:-.75}; mkdir -p $SCR/q3 $SCR/fr3 $SCR/seg3
+SCR=${FILM_SCR:-/tmp/claude-0/s/888709046656/scratchpad}; cd "$(dirname "$0")"; . $SCR/ve/bin/activate; export FILM_ASSETS=$SCR/pix PIX=1 FRDIR=fr3 SEGDIR=seg3 MINSTEP=2 CALM=3 SPP=${SPP:-2} SPPX=${SPPX:-3} SCALE=${SCALE:-.75}; mkdir -p $SCR/q3 $SCR/fr3 $SCR/seg3
 while :; do
   [ -e $SCR/STOP3 ] && exit; got=
   for id in $(cat $1); do

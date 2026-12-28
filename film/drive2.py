@@ -24,7 +24,7 @@ if __name__ == '__main__':
     outd = any(c.name.startswith('Ext') for c in bpy.data.collections); PX = bool(os.environ.get('PIX')); st.setup(w, h, int(os.environ.get('SPPX', 4)) if outd else int(os.environ.get('SPP', 3)), exposure=st.expo, bounces=(3, 1, 2, 3), adaptive=.05); st.sc.cycles.adaptive_min_samples = 2; st.sc.render.resolution_percentage = int(100 * float(os.environ.get('SCALE', .75))); 
 
     if PX:
-        from final3d import headroom; print('shift', round(headroom(st, h / w), 3)); d['step'] = max(d['step'], int(os.environ.get('MINSTEP', 1)))
+        from final3d import headroom; print('shift', round(headroom(st, h / w), 3)); d['step'] = max(d['step'], int(os.environ.get('MINSTEP', 1)), 1 if any(lines.L[k][0] in 'YM' for k, _ in st.lines) or 'CALM' not in os.environ else int(os.environ['CALM']))
     if 'THREADS' in os.environ: st.sc.render.threads_mode = 'FIXED'; st.sc.render.threads = int(os.environ['THREADS'])
     print('built', id, d['dur'], round(time.time() - t0, 1), flush=True)
     if mode == 'still':
