@@ -9,7 +9,7 @@ def headroom(st, h_over_w):
         st.sc.frame_set(f)
         for n, a in st.actors.items():
             if a.kind != 'human': continue
-            W = a.world['head']; p, G = W[min(len(W) - 1, f - 1)]; hz = a.H['head']; ez = a.eye_h; k = .8 if 'neck' in a.rig else 1.; q = lambda z, y=.008: w2c(st.sc, st.camera, p + G @ (V((0, y - .008, (z - 1.645) * k + ez)) - V((0, hz.y, hz.z)))); top, eye, chin = q(1.838), q(1.645, -.11), q(1.44, -.08)
+            W = a.world['head']; p, G = W[min(len(W) - 1, f - 1)]; hz = a.H['head']; ez = a.eye_h; k = .8 if 'neck' in a.rig else 1.; q = lambda z, y=.008: w2c(st.sc, st.camera, p + G @ (V((0, y - .008, (z - 1.645) * k + ez)) - V((0, hz.y, hz.z)))); top, eye, chin = q(1.868), q(1.645, -.11), q(1.44, -.08)
             if eye.z > .1 and .02 < eye.x < .98 and .1 < eye.y < 1.05 and top.y - chin.y < .92: need.append((top.y, eye.y))
     if not need: return 0
     up = max(t for t, _ in need) - .945; low = min(c for _, c in need); s = float(np.clip(min(up, low - .30), 0, .20)); cd = st.camera.data; cd.shift_y += s * h_over_w; rest = up - s
